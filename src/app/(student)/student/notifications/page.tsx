@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
 import { PageTitle } from "@/components/ui";
+import { ActionButton } from "@/components/action-form";
 import { markNotificationRead, markAllNotificationsRead } from "@/actions/student";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,7 @@ export default async function StudentNotifications() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageTitle title="Notifications & Announcements" sub="Stay updated on faculty doubt replies, graded assignments, deadlines, and new resources." />
-        <form action={markAllNotificationsRead}>
-          <button className="btn-ghost text-xs">Mark all as read</button>
-        </form>
+        <ActionButton action={markAllNotificationsRead} className="btn-ghost text-xs">Mark all as read</ActionButton>
       </div>
 
       <section className="space-y-3">
@@ -38,9 +37,7 @@ export default async function StudentNotifications() {
                 <div className="flex items-center gap-2">
                   {n.link && <Link href={n.link} className="btn-ghost !py-1 text-xs">Open</Link>}
                   {!n.readAt && (
-                    <form action={markNotificationRead.bind(null, n.id)}>
-                      <button className="btn !py-1 text-xs">Mark Read</button>
-                    </form>
+                    <ActionButton action={markNotificationRead.bind(null, n.id)} className="btn !py-1 text-xs">Mark Read</ActionButton>
                   )}
                 </div>
               </div>

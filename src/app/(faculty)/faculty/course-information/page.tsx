@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle, Empty } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { updateCourse, addOutcome, deleteOutcome } from "@/actions/course";
 import { PublishControl, StateBadge } from "@/components/publish-control";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -17,7 +18,7 @@ export default async function CourseInformation() {
   return (
     <div className="space-y-8">
       <PageTitle title="Course Information" sub="Subject metadata, teaching scheme, CO-PO articulation matrix, and outcomes." />
-      <form action={updateCourse} className="grid gap-4 rounded-xl border border-line bg-surface p-5 md:grid-cols-2">
+      <ActionForm action={updateCourse} successMessage="Course info saved!" className="grid gap-4 rounded-xl border border-line bg-surface p-5 md:grid-cols-2">
         <input type="hidden" name="id" value={course.id} />
         <label className="text-sm">Course code<input name="code" defaultValue={course.code} required className="input mt-1" /></label>
         <label className="text-sm">Title<input name="title" defaultValue={course.title} required className="input mt-1" /></label>
@@ -25,8 +26,8 @@ export default async function CourseInformation() {
         <label className="text-sm">Academic year<input name="academicYear" defaultValue={course.academicYear ?? ""} className="input mt-1" /></label>
         <label className="text-sm md:col-span-2">Description<textarea name="description" defaultValue={course.description ?? ""} rows={3} className="input mt-1" /></label>
         <label className="text-sm md:col-span-2">Objectives<textarea name="objectives" defaultValue={course.objectives ?? ""} rows={4} className="input mt-1" /></label>
-        <div className="md:col-span-2"><button className="btn">Save course</button></div>
-      </form>
+        <div className="md:col-span-2"><button type="submit" className="btn">Save course</button></div>
+      </ActionForm>
 
       {scheme && (
         <section className="rounded-xl border border-line bg-surface p-5 space-y-3">
@@ -53,13 +54,13 @@ export default async function CourseInformation() {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">Course outcomes</h2>
-        <form action={addOutcome} className="mb-4 grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-[100px_1fr_160px_auto]">
+        <ActionForm action={addOutcome} resetOnSuccess successMessage="Course outcome saved!" className="mb-4 grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-[100px_1fr_160px_auto]">
           <input type="hidden" name="courseId" value={course.id} />
           <input name="code" placeholder="CO1" required className="input" />
           <input name="description" placeholder="Outcome statement" required className="input" />
           <input name="bloomLevel" placeholder="Bloom level" className="input" />
-          <button className="btn">Add or update</button>
-        </form>
+          <button type="submit" className="btn">Add or update</button>
+        </ActionForm>
         {course.outcomes.length === 0 ? <Empty title="No outcomes yet" body="Add the course outcomes from your course file." /> : (
           <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
             {course.outcomes.map((o) => (

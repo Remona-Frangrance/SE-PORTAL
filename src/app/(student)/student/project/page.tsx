@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
 import { publishedOnlyWhere } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { saveStudentProject, updateMilestoneSubmission } from "@/actions/student";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export default async function StudentPersonalProject() {
       {/* Personal Project Charter & SRS/Architecture/Testing Sections */}
       <section className="rounded-xl border border-line bg-surface p-5 space-y-4">
         <h2 className="text-lg font-semibold">My Personal Project Workspace</h2>
-        <form action={saveStudentProject} className="grid gap-4 md:grid-cols-2 text-sm">
+        <ActionForm action={saveStudentProject} successMessage="Project workspace saved!" className="grid gap-4 md:grid-cols-2 text-sm">
           <label className="md:col-span-2">
             Project Title (Unique Mini-Project Idea)
             <input name="title" required defaultValue={project?.title ?? ""} placeholder="e.g. CampusFit — Student Habit & Fitness Tracker" className="input mt-1" />
@@ -103,9 +104,9 @@ export default async function StudentPersonalProject() {
               <input type="checkbox" name="showcaseEnabled" defaultChecked={project?.showcaseEnabled ?? true} />
               Publish Portfolio Showcase Page
             </label>
-            <button className="btn text-xs">Save Project Workspace</button>
+            <button type="submit" className="btn text-xs">Save Project Workspace</button>
           </div>
-        </form>
+        </ActionForm>
       </section>
 
       {/* Semester Milestones */}
@@ -138,15 +139,15 @@ export default async function StudentPersonalProject() {
                 )}
 
                 {project && (
-                  <form action={updateMilestoneSubmission} className="space-y-2">
+                  <ActionForm action={updateMilestoneSubmission} className="space-y-2">
                     <input type="hidden" name="templateId" value={t.id} />
-                    <textarea name="notes" rows={2} required defaultValue={content.notes ?? ""} placeholder="Milestone deliverable notes..." className="input text-xs" />
-                    <input name="artifactUrl" type="url" defaultValue={content.artifactUrl ?? ""} placeholder="Artifact URL (PDF / Draw.io / GitHub)" className="input text-xs" />
+                    <textarea name="notes" rows={2} required minLength={2} defaultValue={content.notes ?? ""} placeholder="Milestone deliverable notes..." className="input text-xs" />
+                    <input name="artifactUrl" type="url" defaultValue={content.artifactUrl ?? ""} placeholder="Artifact URL (https://... PDF / Draw.io / GitHub)" className="input text-xs" />
                     <div className="flex gap-2">
-                      <button name="action" value="progress" className="btn-ghost !py-1 text-xs">Save Progress</button>
-                      <button name="action" value="submit" className="btn !py-1 text-xs">Submit Milestone</button>
+                      <button type="submit" name="action" value="progress" className="btn-ghost !py-1 text-xs">Save Progress</button>
+                      <button type="submit" name="action" value="submit" className="btn !py-1 text-xs">Submit Milestone</button>
                     </div>
-                  </form>
+                  </ActionForm>
                 )}
               </div>
             );

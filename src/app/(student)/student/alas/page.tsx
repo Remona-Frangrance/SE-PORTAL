@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
 import { visibleWhere } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { submitAlaWork } from "@/actions/student";
 
 export const dynamic = "force-dynamic";
@@ -70,12 +71,13 @@ export default async function StudentAlas() {
                   </div>
                 )}
 
-                <form action={submitAlaWork} className="space-y-3">
+                <ActionForm action={submitAlaWork} className="space-y-3">
                   <input type="hidden" name="alaId" value={a.id} />
                   <textarea
                     name="content"
                     rows={4}
                     required
+                    minLength={5}
                     defaultValue={sub?.content ?? ""}
                     placeholder="Write your complete ALA response, model justification, risk scenario, module notes, test table, or comparative report..."
                     className="input text-sm"
@@ -84,16 +86,16 @@ export default async function StudentAlas() {
                     name="artifactUrl"
                     type="url"
                     defaultValue={sub?.filePaths?.[0] ?? ""}
-                    placeholder="Optional external file URL (PDF / PNG / Draw.io / Google Doc / GitHub link)"
+                    placeholder="Optional external file URL (https://... PDF / Draw.io / Google Doc / GitHub link)"
                     className="input text-xs"
                   />
                   <div className="flex gap-2">
-                    <button name="action" value="draft" className="btn-ghost text-xs">Save Draft</button>
-                    <button name="action" value="submit" className="btn text-xs">
+                    <button type="submit" name="action" value="draft" className="btn-ghost text-xs">Save Draft</button>
+                    <button type="submit" name="action" value="submit" className="btn text-xs">
                       {sub?.status === "SUBMITTED" ? "Resubmit ALA" : "Submit ALA"}
                     </button>
                   </div>
-                </form>
+                </ActionForm>
               </div>
             </details>
           );

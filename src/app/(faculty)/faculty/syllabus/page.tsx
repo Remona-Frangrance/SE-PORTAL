@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle, Empty } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { importSyllabus } from "@/actions/course";
 import { StateBadge } from "@/components/publish-control";
 export const dynamic = "force-dynamic";
@@ -9,13 +10,13 @@ export default async function Syllabus() {
   return (
     <>
       <PageTitle title="Syllabus" sub="The same units and sessions you manage under Units & Sessions. There is no separate copy." />
-      <form action={importSyllabus} className="mb-6 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-5">
+      <ActionForm action={importSyllabus} resetOnSuccess successMessage="Syllabus imported!" className="mb-6 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-5">
         <label className="text-sm">Import from CSV
           <input name="file" type="file" accept=".csv,text/csv" required className="input mt-1" />
         </label>
-        <button className="btn">Import syllabus</button>
+        <button type="submit" className="btn">Import syllabus</button>
         <p className="w-full text-xs text-muted">Columns: unit, unitTitle, session, sessionTitle, topics (separate topics with ;). Existing numbers are updated, and everything imported stays Faculty only. The import is all-or-nothing.</p>
-      </form>
+      </ActionForm>
       {units.length === 0 ? <Empty title="No units yet" body="Import your syllabus CSV above, or add units by hand under Units & Sessions." /> : (
         <div className="space-y-4">
           {units.map((u) => (

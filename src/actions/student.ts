@@ -9,6 +9,7 @@ import { getPrimaryCourse } from "@/lib/queries";
 function revalidateStudent() {
   for (const p of [
     "/student",
+    "/student/materials",
     "/student/sessions",
     "/student/practicals",
     "/student/alas",
@@ -30,6 +31,8 @@ function revalidateStudent() {
   ]) {
     revalidatePath(p);
   }
+  revalidatePath("/student/sessions", "layout");
+  revalidatePath("/student/practicals", "layout");
 }
 
 export async function toggleSessionProgress(sessionId: string, itemKey: string, kind: "PRACTICAL" | "ALA" | "ACTIVITY" = "ACTIVITY") {
@@ -85,14 +88,16 @@ export async function savePracticalWorkspace(input: {
 
 export async function submitAlaWork(form: FormData) {
   const user = await requireRole("STUDENT");
-  const d = z
+  const parsed = z
     .object({
-      alaId: z.string(),
-      content: z.string().trim().min(10, "Please enter a detailed response.").max(30000),
+      alaId: z.string().min(1),
+      content: z.string().trim().min(5, "Please enter your ALA response (at least 5 characters).").max(30000),
       artifactUrl: z.string().trim().max(500).optional(),
       action: z.enum(["draft", "submit"]).default("submit"),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your ALA submission." };
+  const d = parsed.data;
   await prisma.alaSubmission.upsert({
     where: { alaId_studentId: { alaId: d.alaId, studentId: user.id } },
     update: {
@@ -111,6 +116,7 @@ export async function submitAlaWork(form: FormData) {
     },
   });
   revalidateStudent();
+  return { ok: true, message: d.action === "submit" ? "ALA submitted to faculty!" : "ALA draft saved!" };
 }
 
 export async function submitQuizAttempt(input: {
@@ -172,14 +178,16 @@ export async function submitQuizAttempt(input: {
 
 export async function submitDoubt(form: FormData) {
   const user = await requireRole("STUDENT");
-  const d = z
+  const parsed = z
     .object({
       sessionId: z.string().optional(),
-      title: z.string().trim().min(3).max(200),
-      body: z.string().trim().min(5).max(8000),
+      title: z.string().trim().min(2, "Please enter a short doubt title (at least 2 characters).").max(200),
+      body: z.string().trim().min(2, "Please explain your doubt (at least 2 characters).").max(8000),
       attachmentUrl: z.string().trim().max(500).optional(),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your doubt details." };
+  const d = parsed.data;
   await prisma.doubt.create({
     data: {
       studentId: user.id,
@@ -191,18 +199,27 @@ export async function submitDoubt(form: FormData) {
     },
   });
   revalidateStudent();
+  return { ok: true, message: "Doubt submitted to faculty!" };
 }
 
 export async function addStudentDoubtFollowUp(form: FormData) {
   const user = await requireRole("STUDENT");
-  const d = z.object({ doubtId: z.string(), body: z.string().trim().min(2).max(4000) }).parse(Object.fromEntries(form));
-  const doubt = await prisma.doubt.findUniqueOrThrow({ where: { id: d.doubtId } });
-  if (doubt.studentId !== user.id) throw new Error("Forbidden");
+  const parsed = z
+    .object({
+      doubtId: z.string().min(1),
+      body: z.string().trim().min(1, "Please write a reply.").max(4000),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Enter a valid reply." };
+  const d = parsed.data;
+  const doubt = await prisma.doubt.findUnique({ where: { id: d.doubtId } });
+  if (!doubt || doubt.studentId !== user.id) return { ok: false, error: "Doubt not found or forbidden." };
   await prisma.doubtReply.create({ data: { doubtId: doubt.id, authorId: user.id, body: d.body, attachments: [] } });
   if (doubt.status === "RESOLVED") {
     await prisma.doubt.update({ where: { id: doubt.id }, data: { status: "PENDING" } });
   }
   revalidateStudent();
+  return { ok: true, message: "Reply posted!" };
 }
 
 export async function toggleVideoState(videoId: string, field: "completed" | "favourite") {
@@ -220,10 +237,10 @@ export async function toggleVideoState(videoId: string, field: "completed" | "fa
 export async function saveStudentProject(form: FormData) {
   const user = await requireRole("STUDENT");
   const course = await getPrimaryCourse();
-  if (!course) throw new Error("Course not initialized");
-  const d = z
+  if (!course) return { ok: false, error: "Course not initialized." };
+  const parsed = z
     .object({
-      title: z.string().trim().min(2).max(200),
+      title: z.string().trim().min(2, "Enter a project title (at least 2 characters).").max(200),
       problemStatement: z.string().max(4000).optional(),
       targetUsers: z.string().max(2000).optional(),
       solution: z.string().max(4000).optional(),
@@ -237,7 +254,9 @@ export async function saveStudentProject(form: FormData) {
       presentationUrl: z.string().max(500).optional(),
       showcaseEnabled: z.string().optional(),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check project fields." };
+  const d = parsed.data;
 
   const sections = {
     processModel: d.processModel || "",
@@ -272,20 +291,23 @@ export async function saveStudentProject(form: FormData) {
     },
   });
   revalidateStudent();
+  return { ok: true, message: "Project workspace saved!" };
 }
 
 export async function updateMilestoneSubmission(form: FormData) {
   const user = await requireRole("STUDENT");
-  const d = z
+  const parsed = z
     .object({
-      templateId: z.string(),
-      notes: z.string().trim().min(5).max(8000),
+      templateId: z.string().min(1),
+      notes: z.string().trim().min(2, "Enter milestone notes (at least 2 characters).").max(8000),
       artifactUrl: z.string().trim().max(500).optional(),
       action: z.enum(["progress", "submit"]).default("submit"),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check milestone submission." };
+  const d = parsed.data;
   const project = await prisma.studentProject.findUnique({ where: { studentId: user.id } });
-  if (!project) throw new Error("Save your project charter first.");
+  if (!project) return { ok: false, error: "Save your project charter first." };
   await prisma.milestone.upsert({
     where: { projectId_templateId: { projectId: project.id, templateId: d.templateId } },
     update: {
@@ -302,6 +324,7 @@ export async function updateMilestoneSubmission(form: FormData) {
     },
   });
   revalidateStudent();
+  return { ok: true, message: d.action === "submit" ? "Milestone submitted to faculty!" : "Milestone progress saved!" };
 }
 
 export async function markNotificationRead(id: string) {

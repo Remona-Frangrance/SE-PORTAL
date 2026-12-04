@@ -15,16 +15,26 @@ export async function POST(req: Request) {
     const title = String(form.get("title") ?? "").trim();
     const unitId = String(form.get("unitId") ?? "").trim();
     const sessionIdInput = String(form.get("sessionId") ?? "").trim();
-    const type = String(form.get("type") ?? "PDF").trim() || "PDF";
+    const rawType = String(form.get("type") ?? "").trim().toUpperCase();
     const publishState = String(form.get("publishState") ?? "PUBLISHED").trim() || "PUBLISHED";
     const body = String(form.get("body") ?? "").trim();
 
     if (!(file instanceof File) || file.size === 0) {
-      return NextResponse.json({ error: "Please choose a PDF file to upload." }, { status: 400 });
+      return NextResponse.json({ error: "Please choose a PPT, PPTX, or PDF file to upload." }, { status: 400 });
     }
     if (file.size > 50 * 1024 * 1024) {
       return NextResponse.json({ error: "File exceeds 50 MB limit." }, { status: 400 });
     }
+
+    const ext = path.extname(file.name).toLowerCase();
+    const detectedType =
+      ext === ".ppt" || ext === ".pptx"
+        ? "PPT"
+        : ext === ".pdf"
+          ? "PDF"
+          : ["PPT", "NOTES", "PDF", "VIDEO", "EXAMPLE", "INTERACTIVE", "LINK", "CODE_SPECIMEN", "SELF_STUDY"].includes(rawType)
+            ? rawType
+            : "PPT";
 
     let targetSessionId = sessionIdInput;
     if (!targetSessionId && unitId) {
@@ -53,13 +63,11 @@ export async function POST(req: Request) {
       select: { position: true },
     });
 
-    const resolvedTitle = title || file.name.replace(/\.pdf$/i, "");
+    const resolvedTitle = title || file.name.replace(/\.(pptx?|pdf)$/i, "");
     const created = await prisma.learningMaterial.create({
       data: {
         sessionId: targetSessionId,
-        type: (["PPT", "NOTES", "PDF", "VIDEO", "EXAMPLE", "INTERACTIVE", "LINK", "CODE_SPECIMEN", "SELF_STUDY"].includes(type)
-          ? type
-          : "PDF") as any,
+        type: detectedType as any,
         title: resolvedTitle,
         storagePath: storedName,
         url: `/api/files/${encodeURIComponent(storedName)}`,

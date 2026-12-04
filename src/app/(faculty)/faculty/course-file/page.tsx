@@ -5,6 +5,7 @@ import { PrintButton } from "@/components/print-button";
 import { StateBadge } from "@/components/publish-control";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
 import { ConfirmButton } from "@/components/confirm-button";
+import { ActionForm } from "@/components/action-form";
 import { CourseFilePreview } from "@/components/course-file-preview";
 import { getCourseFilePreviewData } from "@/lib/course-file-context";
 import { addCourseDocument, updateCourseDocument, addDocumentVersionRecord, deleteCourseDocument } from "@/actions/portal";
@@ -77,7 +78,7 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
       {/* Add New Course File Item */}
       <details className="rounded-xl border border-line bg-surface p-5">
         <summary className="cursor-pointer font-semibold text-sm">+ Add New Course Document / Department Evidence</summary>
-        <form action={addCourseDocument} className="mt-4 grid gap-3 md:grid-cols-3">
+        <ActionForm action={addCourseDocument} resetOnSuccess successMessage="Document saved as Faculty Only!" className="mt-4 grid gap-3 md:grid-cols-3">
           <input type="hidden" name="courseId" value={course.id} />
           <input name="sectionCode" placeholder="Section Code (e.g. G, H, L)" className="input text-sm" />
           <select name="category" className="input text-sm" defaultValue="COURSE_FILE">
@@ -100,8 +101,8 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
           <input name="title" placeholder="Document title" required className="input text-sm" />
           <input name="description" placeholder="Short description" className="input text-sm md:col-span-3" />
           <textarea name="bodyMarkdown" rows={3} placeholder="Document content, notes, or faculty observations..." className="input text-sm md:col-span-3" />
-          <div><button className="btn text-xs">Save as Faculty Only</button></div>
-        </form>
+          <div><button type="submit" className="btn text-xs">Save as Faculty Only</button></div>
+        </ActionForm>
       </details>
 
       {/* Filter */}
@@ -136,7 +137,7 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
                 </div>
 
                 {/* Edit Metadata & Body */}
-                <form action={updateCourseDocument} className="grid gap-2.5">
+                <ActionForm action={updateCourseDocument} successMessage="Document content updated!" className="grid gap-2.5">
                   <input type="hidden" name="id" value={doc.id} />
                   <input name="title" defaultValue={doc.title} required className="input text-sm font-medium" />
                   <input name="description" defaultValue={doc.description ?? ""} placeholder="Description" className="input text-sm" />
@@ -147,8 +148,8 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
                     placeholder="Faculty notes, observation details, or completion report summary..."
                     className="input text-sm"
                   />
-                  <div><button className="btn-ghost text-xs">Update Document Content</button></div>
-                </form>
+                  <div><button type="submit" className="btn-ghost text-xs">Update Document Content</button></div>
+                </ActionForm>
 
                 {/* Live Course File Content Preview (Sections A-Z) */}
                 {previewData && (
@@ -171,13 +172,13 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
                       ))}
                     </ul>
                   )}
-                  <form action={addDocumentVersionRecord} className="grid gap-2 pt-1 md:grid-cols-[1fr_1fr_1fr_auto]">
+                  <ActionForm action={addDocumentVersionRecord} resetOnSuccess successMessage="Version added!" className="grid gap-2 pt-1 md:grid-cols-[1fr_1fr_1fr_auto]">
                     <input type="hidden" name="documentId" value={doc.id} />
                     <input name="fileName" placeholder="File name (e.g. CourseFile_v2.pdf)" required className="input !py-1 text-xs" />
                     <input name="storagePath" placeholder="Storage / Drive / PDF URL" required className="input !py-1 text-xs" />
                     <input name="note" placeholder="Version note" className="input !py-1 text-xs" />
-                    <button className="btn-ghost !py-1 text-xs">+ Add Version</button>
-                  </form>
+                    <button type="submit" className="btn-ghost !py-1 text-xs">+ Add Version</button>
+                  </ActionForm>
                 </div>
               </div>
             </details>

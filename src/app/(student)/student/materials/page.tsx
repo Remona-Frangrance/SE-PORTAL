@@ -52,15 +52,16 @@ export default async function StudentMaterials({ searchParams }: { searchParams:
   const allMaterials = units.flatMap((u) =>
     u.sessions.flatMap((s) => s.materials.map((m) => ({ ...m, unitNumber: u.number, unitTitle: u.title, sessionNumber: s.number, sessionTitle: s.title }))),
   );
-  const viewing = searchParams.view ? allMaterials.find((m) => m.id === searchParams.view) : allMaterials.find((m) => m.type === "PDF" && m.url);
+  const viewing = searchParams.view ? allMaterials.find((m) => m.id === searchParams.view) : allMaterials.find((m) => m.type === "PDF" && m.url && m.url.toLowerCase().includes(".pdf"));
+  const viewingIsPdf = Boolean(viewing?.url && (viewing.type === "PDF" || viewing.url.toLowerCase().includes(".pdf")));
 
   const visibleUnits = unitFilter ? units.filter((u) => u.number === unitFilter) : units;
 
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Chapter PDFs & Study Notes"
-        sub="Browse Unit / Chapter PDFs (Chapter 1, Chapter 2, Chapter 3...), lecture notes, and examples shared by your faculty."
+        title="Chapter PPTs, PDFs & Study Notes"
+        sub="Download or view Chapter 1, Chapter 2, Chapter 3 PowerPoint slides (.ppt/.pptx), PDFs, and study notes shared by your faculty."
       />
 
       {/* Filter Bar */}
@@ -73,7 +74,7 @@ export default async function StudentMaterials({ searchParams }: { searchParams:
               tab === "pdf" ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm" : "bg-bg text-muted hover:text-ink"
             }`}
           >
-            Chapter PDFs &amp; Slides
+            Chapter PPTs &amp; PDFs
           </Link>
           <Link
             href="/student/materials?tab=all"
@@ -107,12 +108,12 @@ export default async function StudentMaterials({ searchParams }: { searchParams:
         </div>
       </div>
 
-      {/* Inline PDF Viewer */}
+      {/* Inline File Viewer */}
       {viewing && viewing.url && (
         <section className="rounded-2xl border border-indigo-500/30 bg-surface p-5 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
+              <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                 Chapter {viewing.unitNumber} · {viewing.type}
               </span>
               <h2 className="mt-1 font-bold text-base">{viewing.title}</h2>
@@ -122,15 +123,22 @@ export default async function StudentMaterials({ searchParams }: { searchParams:
                 <ExternalLink className="h-3.5 w-3.5" /> Open Fullscreen
               </a>
               <a href={viewing.url} download className="btn text-xs">
-                <Download className="h-3.5 w-3.5" /> Download PDF
+                <Download className="h-3.5 w-3.5" /> Download {viewing.type === "PPT" ? "PPT" : "File"}
               </a>
             </div>
           </div>
-          <iframe
-            src={`${viewing.url}#view=FitH`}
-            title={viewing.title}
-            className="h-[640px] w-full rounded-xl border border-line bg-white"
-          />
+          {viewingIsPdf ? (
+            <iframe
+              src={`${viewing.url}#view=FitH`}
+              title={viewing.title}
+              className="h-[640px] w-full rounded-xl border border-line bg-white"
+            />
+          ) : (
+            <div className="rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-6 text-center space-y-2">
+              <p className="text-sm font-semibold text-ink">PowerPoint Presentation ({viewing.title})</p>
+              <p className="text-xs text-muted">Click Download PPT above to open these slides in Microsoft PowerPoint or WPS/LibreOffice.</p>
+            </div>
+          )}
         </section>
       )}
 
@@ -169,11 +177,17 @@ export default async function StudentMaterials({ searchParams }: { searchParams:
                         <p className="font-semibold text-sm text-ink">{m.title}</p>
                         {m.url && (
                           <div className="flex flex-wrap gap-2 pt-1">
-                            <Link href={`/student/materials?tab=${tab}&view=${m.id}`} prefetch={false} className="btn !py-1.5 !px-3 text-xs">
-                              Preview PDF
-                            </Link>
-                            <a href={m.url} download className="btn-ghost !py-1.5 !px-3 text-xs">
-                              <Download className="h-3 w-3" /> Download
+                            {m.type === "PDF" ? (
+                              <Link href={`/student/materials?tab=${tab}&view=${m.id}`} prefetch={false} className="btn !py-1.5 !px-3 text-xs">
+                                Preview PDF
+                              </Link>
+                            ) : (
+                              <a href={m.url} download className="btn !py-1.5 !px-3 text-xs">
+                                <Download className="h-3 w-3" /> Download PPT
+                              </a>
+                            )}
+                            <a href={m.url} target="_blank" rel="noreferrer" className="btn-ghost !py-1.5 !px-3 text-xs">
+                              <ExternalLink className="h-3 w-3" /> Open
                             </a>
                           </div>
                         )}

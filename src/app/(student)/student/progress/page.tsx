@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
+import { visibleWhere } from "@/lib/queries";
 import { PageTitle, Stat } from "@/components/ui";
 import { ModuleProgressChart } from "@/components/analytics-charts";
 
@@ -7,11 +8,14 @@ export const dynamic = "force-dynamic";
 
 export default async function StudentProgressPage() {
   const user = await requirePageRole("STUDENT");
+  const vis = visibleWhere();
 
-  const [units, progress, practicalSubs, alaSubs, quizResponses, doubts, project] = await Promise.all([
-    prisma.unit.findMany({ orderBy: { number: "asc" }, include: { sessions: true } }),
+  const [units, progress, practicalSubs, totalPracticals, alas, alaSubs, quizResponses, doubts, project] = await Promise.all([
+    prisma.unit.findMany({ where: vis, orderBy: { number: "asc" }, include: { sessions: { where: vis } } }),
     prisma.studentProgress.findMany({ where: { studentId: user.id } }),
     prisma.practicalSubmission.findMany({ where: { studentId: user.id } }),
+    prisma.practical.count({ where: vis }),
+    prisma.ala.findMany({ where: vis, select: { maxMarks: true } }),
     prisma.alaSubmission.findMany({ where: { studentId: user.id }, include: { ala: true } }),
     prisma.quizResponse.findMany({ where: { studentId: user.id }, include: { quiz: true } }),
     prisma.doubt.findMany({ where: { studentId: user.id } }),
@@ -29,6 +33,7 @@ export default async function StudentProgressPage() {
   }));
 
   const alaMarks = alaSubs.reduce((a, s) => a + (s.marks ?? 0), 0);
+  const totalAlaMax = alas.reduce((a, x) => a + (x.maxMarks ?? 10), 0);
   const approvedMilestones = project?.milestones.filter((m) => m.status === "APPROVED").length ?? 0;
 
   return (
@@ -40,8 +45,8 @@ export default async function StudentProgressPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Sessions Active" value={`${doneSessionsSet.size} / ${totalSessions}`} />
-        <Stat label="Practicals Submitted" value={`${practicalSubs.filter((s) => ["SUBMITTED", "REVIEWED"].includes(s.status)).length} / 75`} />
-        <Stat label="ALA Total Marks" value={`${alaMarks} / 50`} />
+        <Stat label="Practicals Submitted" value={`${practicalSubs.filter((s) => ["SUBMITTED", "REVIEWED"].includes(s.status)).length} / ${totalPracticals}`} />
+        <Stat label="ALA Total Marks" value={`${alaMarks} / ${totalAlaMax || 50}`} />
         <Stat label="Quizzes Completed" value={quizResponses.length} />
         <Stat label="Doubts Raised / Resolved" value={`${doubts.length} / ${doubts.filter((d) => d.status === "RESOLVED").length}`} />
         <Stat label="Approved Project Milestones" value={approvedMilestones} />

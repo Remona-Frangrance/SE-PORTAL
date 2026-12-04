@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle, Empty } from "@/components/ui";
+import { ActionButton } from "@/components/action-form";
 import { AddStudentForms } from "./forms";
 import { setStudentActive } from "@/actions/students";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function Students({ searchParams }: { searchParams: { q?: s
                   )}
                 </td>
                 <td className="p-3">{s.isActive ? "Active" : "Deactivated"}</td>
-                <td className="p-3 text-right"><form action={setStudentActive.bind(null, s.id, !s.isActive)}><button className="btn-ghost">{s.isActive ? "Deactivate" : "Reactivate"}</button></form></td>
+                <td className="p-3 text-right"><ActionButton action={setStudentActive.bind(null, s.id, !s.isActive)} className="btn-ghost">{s.isActive ? "Deactivate" : "Reactivate"}</ActionButton></td>
               </tr>))}</tbody>
           </table>
         </div>

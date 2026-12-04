@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { createAnnouncement, deleteAnnouncement } from "@/actions/portal";
 
@@ -17,7 +18,7 @@ export default async function FacultyAnnouncements() {
       <PageTitle title="Announcements & Student Notifications" sub="Publishing an announcement automatically creates an unread in-app notification for every active student." />
 
       {course && (
-        <form action={createAnnouncement} className="grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-3 text-sm">
+        <ActionForm action={createAnnouncement} resetOnSuccess successMessage="Announcement published & students notified!" className="grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-3 text-sm">
           <input type="hidden" name="courseId" value={course.id} />
           <input name="title" placeholder="Announcement title" required className="input md:col-span-2" />
           <select name="kind" defaultValue="GENERAL" className="input">
@@ -29,8 +30,8 @@ export default async function FacultyAnnouncements() {
             <option value="PROJECT">Personal Project Reminder</option>
           </select>
           <textarea name="body" rows={3} required placeholder="Full announcement details..." className="input md:col-span-3" />
-          <div><button className="btn text-xs">Publish & Notify All Students</button></div>
-        </form>
+          <div><button type="submit" className="btn text-xs">Publish & Notify All Students</button></div>
+        </ActionForm>
       )}
 
       <div className="space-y-3">

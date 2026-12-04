@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { setPublish } from "@/actions/course";
+import { ActionForm } from "@/components/action-form";
 
 const label = { FACULTY_ONLY: "Faculty only", PUBLISHED: "Published", SCHEDULED: "Scheduled" } as const;
 export function StateBadge({ state, at }: { state: keyof typeof label; at?: Date | null }) {
@@ -11,13 +12,13 @@ export function StateBadge({ state, at }: { state: keyof typeof label; at?: Date
 export function PublishControl({ model, id, state }: { model: "unit" | "session" | "outcome"; id: string; state: keyof typeof label }) {
   const [s, setS] = useState(state);
   return (
-    <form action={setPublish} className="flex flex-wrap items-center gap-2">
+    <ActionForm action={setPublish} successMessage="Visibility applied!" className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="model" value={model} /><input type="hidden" name="id" value={id} />
       <select name="state" value={s} onChange={(e) => setS(e.target.value as typeof s)} className="input w-auto py-1" aria-label="Visibility">
         <option value="FACULTY_ONLY">Faculty only</option><option value="PUBLISHED">Publish to students</option><option value="SCHEDULED">Schedule publication</option>
       </select>
       {s === "SCHEDULED" && <input type="datetime-local" name="publishAt" required className="input w-auto py-1" />}
-      <button className="btn-ghost py-1">Apply</button>
-    </form>
+      <button type="submit" className="btn-ghost py-1">Apply</button>
+    </ActionForm>
   );
 }

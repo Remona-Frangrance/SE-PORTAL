@@ -12,6 +12,7 @@ function revalidateAll() {
     "/faculty",
     "/faculty/course-information",
     "/faculty/course-file",
+    "/faculty/course-file/showcase",
     "/faculty/micro-session-plans",
     "/faculty/syllabus",
     "/faculty/units-sessions",
@@ -29,6 +30,7 @@ function revalidateAll() {
     "/faculty/announcements",
     "/faculty/settings",
     "/student",
+    "/student/materials",
     "/student/sessions",
     "/student/practicals",
     "/student/alas",
@@ -36,12 +38,15 @@ function revalidateAll() {
     "/student/questions",
     "/student/doubts",
     "/student/project",
+    "/student/project/showcase",
     "/student/progress",
     "/student/notifications",
     "/student/live",
   ]) {
     revalidatePath(p);
   }
+  revalidatePath("/student/sessions", "layout");
+  revalidatePath("/student/practicals", "layout");
 }
 
 export type PublishModel =
@@ -685,14 +690,16 @@ export async function deleteImportantQuestion(id: string) {
 // ───────── Doubts ─────────
 export async function replyDoubt(form: FormData) {
   const faculty = await requireRole("FACULTY");
-  const d = z
+  const parsed = z
     .object({
-      doubtId: z.string(),
-      body: z.string().trim().min(2).max(6000),
+      doubtId: z.string().min(1),
+      body: z.string().trim().min(2, "Please write a reply (at least 2 characters).").max(6000),
       resourceLink: z.string().trim().max(500).optional(),
       status: z.enum(["PENDING", "IN_PROGRESS", "ANSWERED", "RESOLVED"]).default("ANSWERED"),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check reply details." };
+  const d = parsed.data;
   const doubt = await prisma.doubt.update({
     where: { id: d.doubtId },
     data: { status: d.status },
@@ -714,6 +721,7 @@ export async function replyDoubt(form: FormData) {
     },
   });
   revalidateAll();
+  return { ok: true, message: "Reply sent and student notified!" };
 }
 
 export async function updateDoubtStatus(doubtId: string, status: "PENDING" | "IN_PROGRESS" | "ANSWERED" | "RESOLVED") {
@@ -807,13 +815,15 @@ export async function deleteAnnouncement(id: string) {
 
 export async function addFacultyMember(form: FormData) {
   await requireRole("FACULTY");
-  const d = z
+  const parsed = z
     .object({
-      name: z.string().trim().min(2).max(120),
-      email: z.string().trim().email().transform((s) => s.toLowerCase()),
-      password: z.string().min(6).max(100),
+      name: z.string().trim().min(2, "Enter full name.").max(120),
+      email: z.string().trim().email("Enter a valid email.").transform((s) => s.toLowerCase()),
+      password: z.string().min(8, "Password must be at least 8 characters.").max(100),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check faculty details." };
+  const d = parsed.data;
   const passwordHash = await bcrypt.hash(d.password, 12);
   await prisma.user.upsert({
     where: { email: d.email },
@@ -821,17 +831,21 @@ export async function addFacultyMember(form: FormData) {
     create: { name: d.name, email: d.email, role: "FACULTY", passwordHash },
   });
   revalidateAll();
+  return { ok: true, message: `Saved faculty account for ${d.email}!` };
 }
 
 export async function resetUserPassword(form: FormData) {
   await requireRole("FACULTY");
-  const d = z
+  const parsed = z
     .object({
-      userId: z.string(),
-      newPassword: z.string().min(6).max(100),
+      userId: z.string().min(1),
+      newPassword: z.string().min(8, "New password must be at least 8 characters.").max(100),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check password." };
+  const d = parsed.data;
   const passwordHash = await bcrypt.hash(d.newPassword, 12);
   await prisma.user.update({ where: { id: d.userId }, data: { passwordHash } });
   revalidateAll();
+  return { ok: true, message: "Password updated successfully!" };
 }

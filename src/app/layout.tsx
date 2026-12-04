@@ -6,7 +6,7 @@ export const metadata = { title: "SE Portal", description: "Software Engineering
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={plex.variable}>
-      <body className="font-sans"><ThemeProvider attribute="class" defaultTheme="system" enableSystem>{children}</ThemeProvider></body>
+      <body className="font-sans"><ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>{children}</ThemeProvider></body>
     </html>
   );
 }

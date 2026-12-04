@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
 import { StateBadge } from "@/components/publish-control";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
+import { ActionForm } from "@/components/action-form";
 import { updateAla, gradeAlaSubmission } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export default async function FacultyAlas() {
             <div className="mt-4 space-y-5 border-t border-line pt-4">
               <UniversalPublishControl model="ala" id={a.id} state={a.publishState} publishAt={a.publishAt} compact />
 
-              <form action={updateAla} className="grid gap-3 md:grid-cols-2 text-xs">
+              <ActionForm action={updateAla} successMessage="ALA settings saved!" className="grid gap-3 md:grid-cols-2 text-xs">
                 <input type="hidden" name="id" value={a.id} />
                 <input name="title" defaultValue={a.title} required className="input text-xs font-medium" />
                 <div className="grid grid-cols-3 gap-2">
@@ -59,8 +60,8 @@ export default async function FacultyAlas() {
                 <textarea name="instructions" rows={2} defaultValue={a.instructions ?? ""} placeholder="Step-by-step instructions" className="input text-xs" />
                 <input name="submissionFormat" defaultValue={a.submissionFormat ?? ""} placeholder="Submission format" className="input text-xs" />
                 <input name="criteria" defaultValue={a.criteria ?? ""} placeholder="Evaluation criteria" className="input text-xs" />
-                <div className="md:col-span-2"><button className="btn-ghost text-xs">Save ALA Settings</button></div>
-              </form>
+                <div className="md:col-span-2"><button type="submit" className="btn-ghost text-xs">Save ALA Settings</button></div>
+              </ActionForm>
 
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Student Submissions ({a.submissions.length})</h4>
@@ -81,7 +82,7 @@ export default async function FacultyAlas() {
                           ))}
                         </div>
                       )}
-                      <form action={gradeAlaSubmission} className="grid gap-2 md:grid-cols-[120px_90px_1fr_auto]">
+                      <ActionForm action={gradeAlaSubmission} successMessage="Grade saved & student notified!" className="grid gap-2 md:grid-cols-[120px_90px_1fr_auto]">
                         <input type="hidden" name="submissionId" value={sub.id} />
                         <select name="status" defaultValue={sub.status === "RETURNED" ? "RETURNED" : "REVIEWED"} className="input !py-1 text-xs">
                           <option value="REVIEWED">Graded / Reviewed</option>
@@ -89,8 +90,8 @@ export default async function FacultyAlas() {
                         </select>
                         <input name="marks" type="number" min={0} max={a.maxMarks ?? 10} defaultValue={sub.marks ?? a.maxMarks ?? 10} required className="input !py-1 text-xs" />
                         <input name="feedback" defaultValue={sub.feedback[0]?.body ?? ""} placeholder="Feedback..." required className="input !py-1 text-xs" />
-                        <button className="btn !py-1 text-xs">Save Grade</button>
-                      </form>
+                        <button type="submit" className="btn !py-1 text-xs">Save Grade</button>
+                      </ActionForm>
                     </div>
                   ))
                 )}

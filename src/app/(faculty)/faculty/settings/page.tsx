@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { addFacultyMember, resetUserPassword } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +18,12 @@ export default async function FacultySettings() {
 
       <section className="rounded-xl border border-line bg-surface p-5 space-y-4">
         <h2 className="font-semibold">Add / Update Faculty Account</h2>
-        <form action={addFacultyMember} className="grid gap-3 md:grid-cols-4 text-sm">
+        <ActionForm action={addFacultyMember} resetOnSuccess successMessage="Faculty account saved!" className="grid gap-3 md:grid-cols-4 text-sm">
           <input name="name" placeholder="Full Name" required className="input" />
           <input name="email" type="email" placeholder="faculty2@college.edu" required className="input" />
-          <input name="password" type="password" placeholder="Password (min 6 chars)" minLength={6} required className="input" />
-          <button className="btn text-xs">Add / Save Faculty</button>
-        </form>
+          <input name="password" type="password" placeholder="Password (min 8 chars)" minLength={8} required className="input" />
+          <button type="submit" className="btn text-xs">Add / Save Faculty</button>
+        </ActionForm>
         <div className="divide-y divide-line rounded-lg border border-line">
           {facultyList.map((f) => (
             <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
@@ -38,7 +39,7 @@ export default async function FacultySettings() {
 
       <section className="rounded-xl border border-line bg-surface p-5 space-y-3">
         <h2 className="font-semibold">Reset Account Password</h2>
-        <form action={resetUserPassword} className="grid gap-3 md:grid-cols-3 text-sm">
+        <ActionForm action={resetUserPassword} resetOnSuccess successMessage="Password updated!" className="grid gap-3 md:grid-cols-3 text-sm">
           <select name="userId" className="input" required>
             {[...facultyList, ...students].map((u) => (
               <option key={u.id} value={u.id}>
@@ -46,9 +47,9 @@ export default async function FacultySettings() {
               </option>
             ))}
           </select>
-          <input name="newPassword" type="password" minLength={6} required placeholder="New password (min 6 chars)" className="input" />
-          <button className="btn-ghost text-xs">Update Password</button>
-        </form>
+          <input name="newPassword" type="password" minLength={8} required placeholder="New password (min 8 chars)" className="input" />
+          <button type="submit" className="btn-ghost text-xs">Update Password</button>
+        </ActionForm>
       </section>
 
       {course && (

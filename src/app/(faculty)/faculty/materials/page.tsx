@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
 import { ConfirmButton } from "@/components/confirm-button";
+import { ActionForm } from "@/components/action-form";
 import { UnitPdfUploader } from "@/components/unit-pdf-uploader";
 import { addLearningMaterial, deleteLearningMaterial } from "@/actions/portal";
 
@@ -36,8 +37,8 @@ export default async function FacultyMaterials({ searchParams }: { searchParams:
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Unit PDFs, PPTs & Learning Materials"
-        sub="Upload Chapter / Unit PDF files directly for students, or add lecture slides, notes, Java code specimens, and examples."
+        title="Unit PPTs, PDFs & Learning Materials"
+        sub="Upload Chapter / Unit PowerPoint slides (.ppt, .pptx) or PDF files directly for students, or add lecture notes, Java code specimens, and examples."
       />
 
       {/* Primary Chapter / Unit PDF File Uploader */}
@@ -48,7 +49,7 @@ export default async function FacultyMaterials({ searchParams }: { searchParams:
         <summary className="cursor-pointer text-sm font-semibold text-ink">
           + Add Notes, External Link, PPT URL, or Java Code Specimen
         </summary>
-        <form action={addLearningMaterial} className="mt-4 grid gap-3 md:grid-cols-3">
+        <ActionForm action={addLearningMaterial} resetOnSuccess successMessage="Learning material added!" className="mt-4 grid gap-3 md:grid-cols-3">
           <select name="sessionId" required className="input text-sm">
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>Session {s.number}: {s.title}</option>
@@ -71,13 +72,13 @@ export default async function FacultyMaterials({ searchParams }: { searchParams:
             <option value="FACULTY_ONLY">Faculty Only</option>
           </select>
           <textarea name="body" rows={3} placeholder="Markdown / notes / code content (optional)" className="input text-sm md:col-span-3" />
-          <div><button className="btn text-xs">+ Add Learning Material</button></div>
-        </form>
+          <div><button type="submit" className="btn text-xs">+ Add Learning Material</button></div>
+        </ActionForm>
       </details>
 
       {/* Colorful Filter Pills */}
       <div className="flex flex-wrap gap-2 text-xs">
-        {["ALL", "PDF", "NOTES", "PPT", "CODE_SPECIMEN", "SELF_STUDY", "EXAMPLE"].map((t) => (
+        {["ALL", "PPT", "PDF", "NOTES", "CODE_SPECIMEN", "SELF_STUDY", "EXAMPLE"].map((t) => (
           <Link
             key={t}
             href={t === "ALL" ? "/faculty/materials" : `/faculty/materials?type=${t}`}
@@ -88,7 +89,7 @@ export default async function FacultyMaterials({ searchParams }: { searchParams:
                 : "border-line bg-surface text-muted hover:text-ink"
             }`}
           >
-            {t === "PDF" ? "Chapter / Unit PDFs" : t}
+            {t === "PPT" ? "Chapter / Unit PPTs" : t === "PDF" ? "Chapter PDFs" : t}
           </Link>
         ))}
       </div>
@@ -111,7 +112,7 @@ export default async function FacultyMaterials({ searchParams }: { searchParams:
               {m.url && (
                 <div className="flex flex-wrap gap-2 pt-0.5">
                   <a href={m.url} target="_blank" rel="noreferrer" className="btn-ghost !py-1 !px-2.5 text-xs text-brand">
-                    Open / View File ↗
+                    {m.type === "PPT" ? "Open / Download PPT ↗" : "Open / View File ↗"}
                   </a>
                 </div>
               )}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
+import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { addImportantQuestion, deleteImportantQuestion } from "@/actions/portal";
 
@@ -38,7 +39,7 @@ export default async function FacultyImportantQuestions({
       {course && (
         <details className="rounded-xl border border-line bg-surface p-4">
           <summary className="cursor-pointer font-semibold text-sm">+ Add Important Question</summary>
-          <form action={addImportantQuestion} className="mt-3 grid gap-2.5 md:grid-cols-4 text-xs">
+          <ActionForm action={addImportantQuestion} resetOnSuccess successMessage="Question saved to bank!" className="mt-3 grid gap-2.5 md:grid-cols-4 text-xs">
             <input type="hidden" name="courseId" value={course.id} />
             <input name="unitNumber" type="number" min={1} max={5} defaultValue={1} className="input" placeholder="Unit 1-5" />
             <select name="sessionId" className="input">
@@ -64,8 +65,8 @@ export default async function FacultyImportantQuestions({
             <input name="examYear" placeholder="Exam Year (optional)" className="input" />
             <textarea name="prompt" rows={2} required placeholder="Question statement" className="input md:col-span-4" />
             <textarea name="modelAnswer" rows={2} placeholder="Model answer / Faculty key (optional)" className="input md:col-span-4" />
-            <div><button className="btn text-xs">Save Question</button></div>
-          </form>
+            <div><button type="submit" className="btn text-xs">Save Question</button></div>
+          </ActionForm>
         </details>
       )}
 

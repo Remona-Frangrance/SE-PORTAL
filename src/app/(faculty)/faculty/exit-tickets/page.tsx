@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
+import { ActionButton, ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { createQuiz, addQuizQuestion, toggleQuizLive, deleteQuiz } from "@/actions/portal";
 
@@ -26,7 +27,7 @@ export default async function FacultyExitTickets() {
       />
 
       {course && (
-        <form action={createQuiz} className="grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-4 text-sm">
+        <ActionForm action={createQuiz} resetOnSuccess successMessage="Quiz / Exit Ticket created!" className="grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-4 text-sm">
           <input type="hidden" name="courseId" value={course.id} />
           <input name="title" placeholder="Quiz or Exit Ticket title" required className="input md:col-span-2" />
           <select name="mode" className="input" defaultValue="EXIT_TICKET">
@@ -44,8 +45,8 @@ export default async function FacultyExitTickets() {
             <input type="checkbox" name="includeStandardExitTicket" defaultChecked />
             Include standard reflection questions (Learned, Difficult, Doubts, 1-5 Rating, Emoji)
           </label>
-          <div><button className="btn text-xs">+ Create Quiz / Exit Ticket</button></div>
-        </form>
+          <div><button type="submit" className="btn text-xs">+ Create Quiz / Exit Ticket</button></div>
+        </ActionForm>
       )}
 
       <div className="space-y-4">
@@ -71,14 +72,14 @@ export default async function FacultyExitTickets() {
 
               <div className="mt-4 space-y-5 border-t border-line pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <form action={toggleQuizLive.bind(null, q.id, !q.isLive)}>
-                    <button className="btn-ghost text-xs">{q.isLive ? "Stop Live Classroom Mode" : "Start Live Kahoot Mode"}</button>
-                  </form>
+                  <ActionButton action={toggleQuizLive.bind(null, q.id, !q.isLive)} className="btn-ghost text-xs">
+                    {q.isLive ? "Stop Live Classroom Mode" : "Start Live Kahoot Mode"}
+                  </ActionButton>
                   <ConfirmButton action={deleteQuiz.bind(null, q.id)} message={`Delete "${q.title}"?`}>Delete Quiz</ConfirmButton>
                 </div>
 
                 {/* Add Question */}
-                <form action={addQuizQuestion} className="rounded-lg border border-line bg-bg p-3 grid gap-2 md:grid-cols-4 text-xs">
+                <ActionForm action={addQuizQuestion} resetOnSuccess successMessage="Question added!" className="rounded-lg border border-line bg-bg p-3 grid gap-2 md:grid-cols-4 text-xs">
                   <input type="hidden" name="quizId" value={q.id} />
                   <select name="type" className="input !py-1 text-xs" defaultValue="MCQ">
                     <option value="MCQ">MCQ</option>
@@ -96,8 +97,8 @@ export default async function FacultyExitTickets() {
                   <input name="optionC" placeholder="Option C" className="input !py-1 text-xs" />
                   <input name="optionD" placeholder="Option D" className="input !py-1 text-xs" />
                   <input name="correctAnswer" placeholder="Correct key (e.g. B or True)" className="input !py-1 md:col-span-2 text-xs" />
-                  <div><button className="btn !py-1 text-xs">+ Add Question</button></div>
-                </form>
+                  <div><button type="submit" className="btn !py-1 text-xs">+ Add Question</button></div>
+                </ActionForm>
 
                 {/* Questions */}
                 <div className="max-h-64 overflow-y-auto space-y-1.5 text-xs">

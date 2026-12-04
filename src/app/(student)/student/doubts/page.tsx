@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
 import { visibleWhere } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { submitDoubt, addStudentDoubtFollowUp } from "@/actions/student";
 
 export const dynamic = "force-dynamic";
@@ -21,16 +22,21 @@ export default async function StudentDoubts() {
     <div className="space-y-6">
       <PageTitle title="My Doubts & Clarifications" sub="Ask questions linked to specific units or sessions, attach reference links, and track faculty responses." />
 
-      <form action={submitDoubt} className="grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-2 text-sm">
-        <input name="title" placeholder="Doubt title / question summary" required className="input" />
+      <ActionForm
+        action={submitDoubt}
+        resetOnSuccess
+        successMessage="Doubt submitted to faculty! Your instructor can now reply from Doubt Management."
+        className="grid gap-3 rounded-xl border border-line bg-surface p-5 md:grid-cols-2 text-sm"
+      >
+        <input name="title" placeholder="Doubt title / question summary" required minLength={2} className="input" />
         <select name="sessionId" className="input">
           <option value="">General Subject Doubt</option>
           {sessions.map((s) => <option key={s.id} value={s.id}>Session {s.number}: {s.title}</option>)}
         </select>
-        <textarea name="body" rows={3} placeholder="Explain your question, diagram confusion, or error..." required className="input md:col-span-2" />
+        <textarea name="body" rows={3} placeholder="Explain your question, diagram confusion, or error..." required minLength={2} className="input md:col-span-2" />
         <input name="attachmentUrl" placeholder="Screenshot / Drive / Draw.io link (optional)" className="input md:col-span-2 text-xs" />
-        <div><button className="btn text-xs">Submit Doubt</button></div>
-      </form>
+        <div><button type="submit" className="btn text-xs">Submit Doubt</button></div>
+      </ActionForm>
 
       {doubts.length === 0 ? (
         <div className="rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">
@@ -61,11 +67,11 @@ export default async function StudentDoubts() {
                   ))}
                 </div>
               )}
-              <form action={addStudentDoubtFollowUp} className="flex gap-2 pt-2 border-t border-line">
+              <ActionForm action={addStudentDoubtFollowUp} resetOnSuccess successMessage="Reply posted!" className="flex flex-wrap gap-2 pt-2 border-t border-line">
                 <input type="hidden" name="doubtId" value={d.id} />
-                <input name="body" placeholder="Add follow-up reply..." required className="input text-xs" />
-                <button className="btn-ghost text-xs">Reply</button>
-              </form>
+                <input name="body" placeholder="Add follow-up reply..." required className="input flex-1 text-xs" />
+                <button type="submit" className="btn-ghost text-xs">Reply</button>
+              </ActionForm>
             </div>
           ))}
         </div>

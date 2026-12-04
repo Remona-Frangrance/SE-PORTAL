@@ -8,7 +8,7 @@ export const facultyNav: NavItem[] = [
   { href: "/faculty/micro-session-plans", label: "Micro Session Plans", icon: "CalendarCheck" },
   { href: "/faculty/syllabus", label: "Syllabus", icon: "ListTree" },
   { href: "/faculty/units-sessions", label: "Units & Sessions", icon: "Layers" },
-  { href: "/faculty/materials", label: "Chapter PDFs & Materials", icon: "FileText" },
+  { href: "/faculty/materials", label: "Chapter PPTs & Materials", icon: "FileText" },
   { href: "/faculty/practicals", label: "Practical Management", icon: "FlaskConical" },
   { href: "/faculty/alas", label: "ALA Management", icon: "ClipboardCheck" },
   { href: "/faculty/exit-tickets", label: "Exit Tickets & Quizzes", icon: "TicketCheck" },

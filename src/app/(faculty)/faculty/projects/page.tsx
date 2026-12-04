@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { reviewProjectMilestone } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
@@ -87,7 +88,7 @@ export default async function FacultyStudentProjects() {
                             {(m.content as any).artifactUrl}
                           </a>
                         )}
-                        <form action={reviewProjectMilestone} className="grid gap-2 md:grid-cols-[150px_90px_1fr_auto]">
+                        <ActionForm action={reviewProjectMilestone} successMessage="Milestone review saved & student notified!" className="grid gap-2 md:grid-cols-[150px_90px_1fr_auto]">
                           <input type="hidden" name="milestoneId" value={m.id} />
                           <select name="status" defaultValue={m.status} className="input !py-1 text-xs">
                             <option value="APPROVED">Approve</option>
@@ -96,8 +97,8 @@ export default async function FacultyStudentProjects() {
                           </select>
                           <input name="marks" type="number" min={0} max={50} defaultValue={m.marks ?? 10} className="input !py-1 text-xs" />
                           <input name="feedback" defaultValue={m.feedback[0]?.body ?? ""} placeholder="Milestone evaluation feedback..." required className="input !py-1 text-xs" />
-                          <button className="btn !py-1 text-xs">Save Review</button>
-                        </form>
+                          <button type="submit" className="btn !py-1 text-xs">Save Review</button>
+                        </ActionForm>
                       </div>
                     ))}
                   </div>

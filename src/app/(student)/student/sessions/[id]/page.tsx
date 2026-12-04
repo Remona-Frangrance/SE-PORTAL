@@ -6,6 +6,7 @@ import { isVisibleToStudent, visibleWhere, publishedOnlyWhere } from "@/lib/quer
 import { PageTitle } from "@/components/ui";
 import { ProgressToggle, StudentNoteEditor } from "@/components/student-session-widgets";
 import { StudentQuizPlayer } from "@/components/student-quiz-player";
+import { ActionForm } from "@/components/action-form";
 import { submitDoubt } from "@/actions/student";
 
 export const dynamic = "force-dynamic";
@@ -40,11 +41,16 @@ export default async function StudentSessionLearningPage({ params }: { params: {
     notFound();
   }
 
-  const [allVisibleSessions, progressList, note, practicalSubs] = await Promise.all([
+  const [allVisibleSessions, progressList, note, practicalSubs, sessionDoubts] = await Promise.all([
     prisma.session.findMany({ where: { ...vis, unit: vis }, orderBy: { number: "asc" }, select: { id: true, number: true, title: true } }),
     prisma.studentProgress.findMany({ where: { studentId: user.id, sessionId: session.id } }),
     prisma.studentNote.findUnique({ where: { studentId_sessionId: { studentId: user.id, sessionId: session.id } } }),
     prisma.practicalSubmission.findMany({ where: { studentId: user.id, practicalId: { in: session.practicals.map((p) => p.id) } } }),
+    prisma.doubt.findMany({
+      where: { studentId: user.id, sessionId: session.id },
+      orderBy: { createdAt: "desc" },
+      include: { replies: { include: { author: { select: { name: true, role: true } } }, orderBy: { createdAt: "asc" } } },
+    }),
   ]);
 
   const idx = allVisibleSessions.findIndex((x) => x.id === session.id);
@@ -166,13 +172,13 @@ export default async function StudentSessionLearningPage({ params }: { params: {
                   <div className="space-y-2">
                     <div className="flex flex-wrap gap-2">
                       <a href={m.url} target="_blank" rel="noreferrer" className="btn !py-1 !px-3 text-xs">
-                        Open {m.type} ↗
+                        {m.type === "PPT" ? "Download / Open PPT Slides ↗" : `Open ${m.type} ↗`}
                       </a>
                       <a href={m.url} download className="btn-ghost !py-1 !px-3 text-xs">
                         Download
                       </a>
                     </div>
-                    {m.type === "PDF" && (
+                    {(m.type === "PDF" || m.url.toLowerCase().includes(".pdf")) && (
                       <iframe src={`${m.url}#view=FitH`} title={m.title} className="h-[520px] w-full rounded-lg border border-line bg-white" />
                     )}
                   </div>
@@ -253,14 +259,46 @@ export default async function StudentSessionLearningPage({ params }: { params: {
         </section>
 
         <section className="rounded-xl border border-line bg-surface p-5 space-y-3">
-          <h2 className="font-semibold">Ask a Doubt on Session {session.number}</h2>
-          <form action={submitDoubt} className="space-y-2.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Ask a Doubt on Session {session.number}</h2>
+            <Link href="/student/doubts" prefetch={false} className="text-xs font-medium text-brand hover:underline">
+              All My Doubts →
+            </Link>
+          </div>
+          <ActionForm
+            action={submitDoubt}
+            resetOnSuccess
+            successMessage="Doubt submitted to faculty!"
+            successLink={{ href: "/student/doubts", label: "Track in My Doubts →" }}
+            className="space-y-2.5 text-sm"
+          >
             <input type="hidden" name="sessionId" value={session.id} />
-            <input name="title" required placeholder="Short doubt summary" className="input" />
-            <textarea name="body" rows={3} required placeholder="Describe your question or where you got stuck..." className="input" />
+            <input name="title" required minLength={2} placeholder="Short doubt summary" className="input" />
+            <textarea name="body" rows={3} required minLength={2} placeholder="Describe your question or where you got stuck..." className="input" />
             <input name="attachmentUrl" placeholder="Screenshot / Drive URL (optional)" className="input text-xs" />
-            <button className="btn text-xs">Submit Doubt to Faculty</button>
-          </form>
+            <button type="submit" className="btn text-xs">Submit Doubt to Faculty</button>
+          </ActionForm>
+          {sessionDoubts.length > 0 && (
+            <div className="space-y-2 border-t border-line pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Your Doubts on Session {session.number} ({sessionDoubts.length})
+              </p>
+              {sessionDoubts.map((d) => (
+                <div key={d.id} className="rounded-lg border border-line bg-bg p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-ink">{d.title}</span>
+                    <span className="rounded bg-brand/10 px-2 py-0.5 font-semibold text-brand">{d.status}</span>
+                  </div>
+                  <p className="text-muted whitespace-pre-line">{d.body}</p>
+                  {d.replies.map((r) => (
+                    <div key={r.id} className="rounded border border-brand/20 bg-surface p-2">
+                      <span className="font-semibold">{r.author.name} ({r.author.role}):</span> {r.body}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>

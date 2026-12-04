@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle, Empty } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
+import { ActionForm } from "@/components/action-form";
 import { updateRunningCase } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function FacultyRunningCase() {
         <UniversalPublishControl model="runningCase" id={rc.id} state={rc.publishState} />
       </div>
 
-      <form action={updateRunningCase} className="rounded-xl border border-line bg-surface p-5 space-y-3">
+      <ActionForm action={updateRunningCase} successMessage="Running case overview saved!" className="rounded-xl border border-line bg-surface p-5 space-y-3">
         <input type="hidden" name="id" value={rc.id} />
         <label className="block text-sm font-medium">
           Running Case Title
@@ -30,8 +31,8 @@ export default async function FacultyRunningCase() {
           Problem Statement
           <textarea name="problemStatement" rows={4} defaultValue={rc.problemStatement ?? ""} className="input mt-1 text-sm" />
         </label>
-        <button className="btn text-xs">Save Running Case Overview</button>
-      </form>
+        <button type="submit" className="btn text-xs">Save Running Case Overview</button>
+      </ActionForm>
 
       <div className="space-y-4">
         {stages.map((st, idx) => (

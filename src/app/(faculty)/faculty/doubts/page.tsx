@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageTitle } from "@/components/ui";
+import { ActionButton, ActionForm } from "@/components/action-form";
 import { replyDoubt, updateDoubtStatus } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
@@ -49,11 +50,13 @@ export default async function FacultyDoubts({ searchParams }: { searchParams: { 
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   {(["PENDING", "IN_PROGRESS", "ANSWERED", "RESOLVED"] as const).map((st) => (
-                    <form key={st} action={updateDoubtStatus.bind(null, d.id, st)}>
-                      <button className={`rounded border px-2 py-0.5 ${d.status === st ? "border-brand bg-brand/10 font-semibold text-brand" : "border-line"}`}>
-                        {st}
-                      </button>
-                    </form>
+                    <ActionButton
+                      key={st}
+                      action={updateDoubtStatus.bind(null, d.id, st)}
+                      className={`rounded border px-2 py-0.5 ${d.status === st ? "border-brand bg-brand/10 font-semibold text-brand" : "border-line"}`}
+                    >
+                      {st}
+                    </ActionButton>
                   ))}
                 </div>
               </div>
@@ -79,17 +82,17 @@ export default async function FacultyDoubts({ searchParams }: { searchParams: { 
                 </div>
               )}
 
-              <form action={replyDoubt} className="grid gap-2 md:grid-cols-[1fr_240px_140px_auto] text-xs pt-2 border-t border-line">
+              <ActionForm action={replyDoubt} resetOnSuccess successMessage="Reply sent and student notified!" className="grid gap-2 md:grid-cols-[1fr_240px_140px_auto] text-xs pt-2 border-t border-line">
                 <input type="hidden" name="doubtId" value={d.id} />
-                <input name="body" placeholder="Write faculty reply (notifies student)..." required className="input text-xs" />
+                <input name="body" placeholder="Write faculty reply (notifies student)..." required minLength={2} className="input text-xs" />
                 <input name="resourceLink" placeholder="Optional reference URL" className="input text-xs" />
                 <select name="status" defaultValue="ANSWERED" className="input text-xs">
                   <option value="IN_PROGRESS">Mark In Progress</option>
                   <option value="ANSWERED">Mark Answered</option>
                   <option value="RESOLVED">Mark Resolved</option>
                 </select>
-                <button className="btn text-xs">Send Reply</button>
-              </form>
+                <button type="submit" className="btn text-xs">Send Reply</button>
+              </ActionForm>
             </div>
           ))}
         </div>

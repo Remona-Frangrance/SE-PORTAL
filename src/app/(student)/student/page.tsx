@@ -152,19 +152,19 @@ export default async function StudentDashboard() {
         </section>
       </div>
 
-      {/* Chapter / Unit PDFs & Study Material */}
+      {/* Chapter / Unit PPTs, PDFs & Study Material */}
       <section className="rounded-xl border border-rose-500/25 bg-gradient-to-br from-rose-500/5 via-surface to-indigo-500/5 p-5 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold">Chapter PDFs &amp; Unit Study Material ({chapterPdfs.length})</h2>
-            <p className="text-xs text-muted">View or download Chapter 1, Chapter 2, Chapter 3, and unit-wise PDFs uploaded by your faculty.</p>
+            <h2 className="font-semibold">Chapter PPTs, PDFs &amp; Study Material ({chapterPdfs.length})</h2>
+            <p className="text-xs text-muted">Download Chapter 1, Chapter 2, Chapter 3 PowerPoint slides (.ppt/.pptx) and PDFs shared by your faculty.</p>
           </div>
           <Link href="/student/materials" prefetch={false} className="btn text-xs">
-            Open All Chapter PDFs →
+            Open All Chapter Slides &amp; PDFs →
           </Link>
         </div>
         {chapterPdfs.length === 0 ? (
-          <p className="text-xs text-muted">No Chapter PDFs have been uploaded by your faculty yet. Check Chapter PDFs &amp; Notes for unit study notes.</p>
+          <p className="text-xs text-muted">No Chapter PPTs or PDFs have been uploaded by your faculty yet. Check Chapter PPTs &amp; Notes for unit study notes.</p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 text-xs">
             {chapterPdfs.map((m) => (
@@ -178,9 +178,15 @@ export default async function StudentDashboard() {
                 <p className="font-semibold text-ink">{m.title}</p>
                 {m.url && (
                   <div className="flex gap-2">
-                    <Link href={`/student/materials?view=${m.id}`} prefetch={false} className="text-brand font-medium hover:underline">
-                      Preview PDF
-                    </Link>
+                    {m.type === "PDF" ? (
+                      <Link href={`/student/materials?view=${m.id}`} prefetch={false} className="text-brand font-medium hover:underline">
+                        Preview PDF
+                      </Link>
+                    ) : (
+                      <a href={m.url} download className="text-brand font-medium hover:underline">
+                        Download PPT
+                      </a>
+                    )}
                     <a href={m.url} download className="text-muted hover:text-ink underline">
                       Download
                     </a>

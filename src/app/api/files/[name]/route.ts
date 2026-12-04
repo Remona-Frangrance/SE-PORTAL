@@ -31,17 +31,21 @@ export async function GET(_: Request, { params }: { params: { name: string } }) 
     const mime =
       ext === ".pdf"
         ? "application/pdf"
-        : ext === ".pptx"
-          ? "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-          : ext === ".docx"
-            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            : "application/octet-stream";
+        : ext === ".ppt"
+          ? "application/vnd.ms-powerpoint"
+          : ext === ".pptx"
+            ? "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            : ext === ".docx"
+              ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              : "application/octet-stream";
+
+    const disposition = ext === ".pdf" ? "inline" : "attachment";
 
     return new NextResponse(data, {
       status: 200,
       headers: {
         "Content-Type": mime,
-        "Content-Disposition": `inline; filename="${safeName}"`,
+        "Content-Disposition": `${disposition}; filename="${safeName}"`,
         "Cache-Control": "private, max-age=3600",
       },
     });

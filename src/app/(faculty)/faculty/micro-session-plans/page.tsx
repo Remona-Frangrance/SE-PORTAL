@@ -3,6 +3,7 @@ import { PageTitle } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
 import { StateBadge } from "@/components/publish-control";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
+import { ActionButton, ActionForm } from "@/components/action-form";
 import { generateAndApproveSessionFromMicro, updateMicroSessionPlan, updateSessionTracker } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
@@ -75,11 +76,9 @@ export default async function FacultyMicroSessionPlans({ searchParams }: { searc
                     <p className="text-xs font-semibold">Micro Plan Visibility (Official Faculty Record)</p>
                     {s.micro && <UniversalPublishControl model="microSession" id={s.micro.id} state={s.micro.publishState} publishAt={s.micro.publishAt} compact />}
                   </div>
-                  <form action={generateAndApproveSessionFromMicro.bind(null, s.id)}>
-                    <button className="btn text-xs">
-                      {s.micro?.approvedAt ? "Re-Sync Approved Student Session" : "Approve & Publish Student Session"}
-                    </button>
-                  </form>
+                  <ActionButton action={generateAndApproveSessionFromMicro.bind(null, s.id)} className="btn text-xs">
+                    {s.micro?.approvedAt ? "Re-Sync Approved Student Session" : "Approve & Publish Student Session"}
+                  </ActionButton>
                 </div>
 
                 {/* Activity Timeline from SE Session Plan */}
@@ -104,7 +103,7 @@ export default async function FacultyMicroSessionPlans({ searchParams }: { searc
                 )}
 
                 {/* Edit Micro Session Plan */}
-                <form action={updateMicroSessionPlan} className="grid gap-3 md:grid-cols-2">
+                <ActionForm action={updateMicroSessionPlan} successMessage="Micro session plan saved!" className="grid gap-3 md:grid-cols-2">
                   <input type="hidden" name="sessionId" value={s.id} />
                   <label className="text-xs font-medium">
                     Teaching Methodology
@@ -130,11 +129,11 @@ export default async function FacultyMicroSessionPlans({ searchParams }: { searc
                     Homework (Creative Home Work & Practice)
                     <input name="homework" defaultValue={s.micro?.homework ?? ""} className="input mt-1 text-xs" />
                   </label>
-                  <div className="md:col-span-2"><button className="btn-ghost text-xs">Save Micro Plan</button></div>
-                </form>
+                  <div className="md:col-span-2"><button type="submit" className="btn-ghost text-xs">Save Micro Plan</button></div>
+                </ActionForm>
 
                 {/* Planned vs Conducted Tracker */}
-                <form action={updateSessionTracker} className="rounded-lg border border-line bg-bg p-4 grid gap-3 md:grid-cols-3 text-xs">
+                <ActionForm action={updateSessionTracker} successMessage="Execution record saved!" className="rounded-lg border border-line bg-bg p-4 grid gap-3 md:grid-cols-3 text-xs">
                   <input type="hidden" name="sessionId" value={s.id} />
                   <h4 className="md:col-span-3 font-semibold uppercase tracking-wide text-muted">Planned vs Conducted Session Tracker</h4>
                   <label>
@@ -162,8 +161,8 @@ export default async function FacultyMicroSessionPlans({ searchParams }: { searc
                     Faculty Remarks / Postponed Note
                     <input name="remarks" defaultValue={s.tracker?.remarks ?? ""} placeholder="Observations or rescheduled date" className="input mt-1 text-xs" />
                   </label>
-                  <div><button className="btn-ghost text-xs">Save Execution Record</button></div>
-                </form>
+                  <div><button type="submit" className="btn-ghost text-xs">Save Execution Record</button></div>
+                </ActionForm>
               </div>
             </details>
           );
