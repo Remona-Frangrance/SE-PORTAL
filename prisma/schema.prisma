@@ -1,0 +1,700 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ───────── Enums ─────────
+enum Role {
+  FACULTY
+  STUDENT
+}
+enum PublishState {
+  FACULTY_ONLY
+  PUBLISHED
+  SCHEDULED
+}
+enum DocCategory {
+  COURSE_FILE
+  COURSE_INFO
+  OUTCOMES
+  TEACHING_PLAN
+  SYLLABUS
+  SCHEDULE
+  ALA_DOC
+  ASSESSMENT_RECORD
+  METHODOLOGY
+  PERFORMANCE
+  EVIDENCE
+  OBSERVATION
+  COMPLETION_REPORT
+  DEPARTMENT
+  OTHER
+}
+enum MaterialType {
+  PPT
+  NOTES
+  PDF
+  VIDEO
+  EXAMPLE
+  INTERACTIVE
+  LINK
+  CODE_SPECIMEN
+  SELF_STUDY
+}
+enum ActivityKind {
+  PRACTICAL
+  ALA
+  ACTIVITY
+}
+enum SubmissionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  REVIEWED
+  RETURNED
+}
+enum AlaType {
+  INDIVIDUAL
+  GROUP
+  RESEARCH
+  CASE_STUDY
+  PRACTICAL
+  PRESENTATION
+}
+enum QuestionType {
+  MCQ
+  MULTI_SELECT
+  TRUE_FALSE
+  SHORT_ANSWER
+  RATING
+  EMOJI
+  REFLECTION
+}
+enum QuizMode {
+  EXIT_TICKET
+  QUIZ
+  LIVE
+}
+enum DoubtStatus {
+  PENDING
+  IN_PROGRESS
+  ANSWERED
+  RESOLVED
+}
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+enum QuestionKind {
+  SHORT
+  MCQ
+  LONG
+  DIAGRAM
+  APPLICATION
+  PREVIOUS_EXAM
+}
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  CHANGES_REQUESTED
+}
+enum SessionStatus {
+  PLANNED
+  CONDUCTED
+  POSTPONED
+  CANCELLED
+}
+
+// ───────── Identity ─────────
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  role         Role
+  passwordHash String?                          // bcrypt hash; null until a password is set
+  rollNo       String?  @unique
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  enrollments      Enrollment[]
+  progress         StudentProgress[]
+  practicalSubs    PracticalSubmission[]
+  alaSubs          AlaSubmission[]
+  quizResponses    QuizResponse[]
+  doubts           Doubt[]
+  doubtReplies     DoubtReply[]
+  project          StudentProject?
+  notifications    Notification[]
+  announcements    Announcement[]
+  feedbackGiven    Feedback[]      @relation("FeedbackAuthor")
+  videoStates      VideoState[]
+  notes            StudentNote[]
+  @@index([role])
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  title        String
+  description  String?
+  objectives   String?
+  semester     String?
+  academicYear String?
+  department   String?
+  programme    String?
+  facultyName  String?
+  prerequisite String?
+  teachingScheme Json?
+  coPoMatrix   Json?
+  referenceBooks Json?
+  courseFileMeta Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  enrollments Enrollment[]
+  outcomes    CourseOutcome[]
+  units       Unit[]
+  documents   CourseDocument[]
+  practicals  Practical[]
+  alas        Ala[]
+  seeTasks    SeeTask[]
+  quizzes     Quiz[]
+  videos      Video[]
+  questions   ImportantQuestion[]
+  runningCase RunningCase?
+  announcements Announcement[]
+  projects    StudentProject[]
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  courseId  String
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([courseId, userId])
+  @@index([userId])
+}
+
+model CourseOutcome {
+  id          String @id @default(cuid())
+  courseId    String
+  code        String            // e.g. CO1
+  description String
+  bloomLevel  String?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  @@unique([courseId, code])
+}
+
+// ───────── Academic source of truth ─────────
+model Unit {
+  id          String @id @default(cuid())
+  courseId    String
+  number      Int
+  title       String
+  description String?
+  hours       Int?
+  weightagePct Int?
+  coCode      String?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sessions    Session[]
+  @@unique([courseId, number])
+}
+
+model Session {
+  id          String @id @default(cuid())
+  unitId      String
+  number      Int                 // global session number in the course
+  title       String
+  overview    String?
+  objectives  String?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  unit        Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  topics      Topic[]
+  micro       MicroSession?
+  materials   LearningMaterial[]
+  tracker     SessionTracker?
+  practicals  Practical[]
+  alas        AlaSession[]
+  quizzes     Quiz[]
+  doubts      Doubt[]
+  videos      Video[]
+  questions   ImportantQuestion[]
+  progress    StudentProgress[]
+  notes       StudentNote[]
+  milestones  MilestoneTemplate[]
+  @@unique([unitId, number])
+  @@index([number])
+}
+
+model Topic {
+  id        String @id @default(cuid())
+  sessionId String
+  position  Int
+  title     String
+  detail    String?
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@index([sessionId, position])
+}
+
+// Micro session plan: private by default. Student page is generated from it after faculty approval.
+model MicroSession {
+  id           String @id @default(cuid())
+  sessionId    String @unique
+  methodology  String?
+  durationMins Int?
+  activities   String?
+  alaMapping   String?
+  assessment   String?
+  outcomes     String?
+  homework     String?
+  resources    String?
+  hookText     String?
+  gameDetails  String?
+  realLifeExamples String?
+  toolsProps   String?
+  innovationTouch String?
+  studentParticipation String?
+  tpaAtp7mMap  String?
+  planItems    Json?
+  // per-section publish control
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt    DateTime?
+  generatedDraft Json?        // draft student page, pending approval
+  approvedAt   DateTime?
+  approvedById String? @db.Uuid
+  updatedAt    DateTime @updatedAt
+  session      Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model SessionTracker {
+  id         String @id @default(cuid())
+  sessionId  String @unique
+  plannedOn  DateTime?
+  conductedOn DateTime?
+  status     SessionStatus @default(PLANNED)
+  topicsCovered String?
+  activitiesDone String?
+  remarks    String?
+  session    Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model CourseDocument {
+  id          String @id @default(cuid())
+  courseId    String
+  category    DocCategory
+  sectionCode String?
+  srNo        Int?
+  title       String
+  description String?
+  bodyMarkdown String?
+  structuredData Json?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  versions    DocumentVersion[]
+  @@index([courseId, category])
+}
+
+model DocumentVersion {
+  id         String @id @default(cuid())
+  documentId String
+  version    Int
+  storagePath String            // object-store key (private bucket)
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  note       String?
+  uploadedAt DateTime @default(now())
+  document   CourseDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  @@unique([documentId, version])
+}
+
+model LearningMaterial {
+  id        String @id @default(cuid())
+  sessionId String
+  type      MaterialType
+  title     String
+  url       String?
+  storagePath String?
+  body      String?
+  position  Int @default(0)
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt DateTime?
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@index([sessionId, type])
+}
+
+// ───────── Practicals ─────────
+model Practical {
+  id          String @id @default(cuid())
+  courseId    String
+  sessionId   String?
+  unitNumber  Int?
+  sessionNumbers String?
+  number      Int
+  hours       Int @default(2)
+  title       String
+  description String?
+  aim         String?
+  theory      String?
+  instructions String?
+  toolsUsed   String?
+  toolType    String?   // UML, ER, DFD, KANBAN, GANTT, SRS, TESTCASE, WIREFRAME, FLOWCHART, CLASS, DECISION, MATRIX, ESTIMATION, CPM, CODE, REPORT
+  externalTools Json?
+  observationTemplate Json?
+  conclusion  String?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  session     Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  submissions PracticalSubmission[]
+  @@unique([courseId, number])
+}
+
+model PracticalSubmission {
+  id          String @id @default(cuid())
+  practicalId String
+  studentId   String @db.Uuid
+  status      SubmissionStatus @default(IN_PROGRESS)
+  workspace   Json?           // tool state (diagram JSON, kanban, etc.)
+  attachmentPath String?
+  submittedAt DateTime?
+  updatedAt   DateTime @updatedAt
+  practical   Practical @relation(fields: [practicalId], references: [id], onDelete: Cascade)
+  student     User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feedback    Feedback[]
+  @@unique([practicalId, studentId])
+  @@index([studentId])
+}
+
+// ───────── ALAs ─────────
+model Ala {
+  id          String @id @default(cuid())
+  courseId    String
+  number      Int                  // 1..5
+  title       String
+  type        AlaType
+  description String?
+  instructions String?
+  outcomes    String?
+  resources   String?
+  submissionFormat String?
+  criteria    String?
+  maxMarks    Int?
+  deadline    DateTime?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sessions    AlaSession[]
+  submissions AlaSubmission[]
+  @@unique([courseId, number])
+}
+
+model AlaSession {
+  alaId     String
+  sessionId String
+  ala       Ala @relation(fields: [alaId], references: [id], onDelete: Cascade)
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@id([alaId, sessionId])
+}
+
+model AlaSubmission {
+  id         String @id @default(cuid())
+  alaId      String
+  studentId  String @db.Uuid
+  status     SubmissionStatus @default(IN_PROGRESS)
+  content    String?
+  filePaths  String[]
+  marks      Int?
+  submittedAt DateTime?
+  updatedAt  DateTime @updatedAt
+  ala        Ala @relation(fields: [alaId], references: [id], onDelete: Cascade)
+  student    User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feedback   Feedback[]
+  @@unique([alaId, studentId])
+  @@index([studentId])
+}
+
+model SeeTask {
+  id          String @id @default(cuid())
+  courseId    String
+  number      Int
+  title       String
+  description String?
+  toolsOutput String?
+  prepSessions String?
+  maxMarks    Int @default(20)
+  criteria    Json?
+  publishState PublishState @default(FACULTY_ONLY)
+  publishAt   DateTime?
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  @@unique([courseId, number])
+}
+
+// ───────── Exit tickets & quizzes ─────────
+model Quiz {
+  id         String @id @default(cuid())
+  courseId   String?
+  sessionId  String?
+  title      String
+  mode       QuizMode @default(EXIT_TICKET)
+  timeLimitSecs Int?
+  availableFrom DateTime?
+  availableUntil DateTime?
+  joinCode   String? @unique
+  isLive     Boolean @default(false)
+  publishState PublishState @default(FACULTY_ONLY)
+  createdAt  DateTime @default(now())
+  course     Course? @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  session    Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  questions  QuizQuestion[]
+  responses  QuizResponse[]
+}
+
+model QuizQuestion {
+  id        String @id @default(cuid())
+  quizId    String
+  position  Int
+  type      QuestionType
+  prompt    String
+  options   Json?
+  correct   Json?
+  explanation String?
+  marks     Int @default(1)
+  quiz      Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers   QuizAnswer[]
+  @@index([quizId, position])
+}
+
+model QuizResponse {
+  id        String @id @default(cuid())
+  quizId    String
+  studentId String @db.Uuid
+  score     Int?
+  rating    Int?
+  submittedAt DateTime @default(now())
+  quiz      Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers   QuizAnswer[]
+  @@unique([quizId, studentId])
+}
+
+model QuizAnswer {
+  id         String @id @default(cuid())
+  responseId String
+  questionId String
+  value      Json
+  isCorrect  Boolean?
+  response   QuizResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  @@unique([responseId, questionId])
+}
+
+// ───────── Doubts ─────────
+model Doubt {
+  id        String @id @default(cuid())
+  studentId String @db.Uuid
+  sessionId String?
+  title     String
+  body      String
+  attachments String[]
+  status    DoubtStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  replies   DoubtReply[]
+  @@index([status])
+  @@index([studentId])
+}
+
+model DoubtReply {
+  id        String @id @default(cuid())
+  doubtId   String
+  authorId  String @db.Uuid
+  body      String
+  attachments String[]
+  createdAt DateTime @default(now())
+  doubt     Doubt @relation(fields: [doubtId], references: [id], onDelete: Cascade)
+  author    User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+// ───────── Videos & important questions ─────────
+model Video {
+  id        String @id @default(cuid())
+  courseId  String
+  sessionId String?
+  youtubeId String
+  title     String
+  description String?
+  topic     String?
+  publishState PublishState @default(FACULTY_ONLY)
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  states    VideoState[]
+}
+
+model VideoState {
+  videoId   String
+  studentId String @db.Uuid
+  completed Boolean @default(false)
+  favourite Boolean @default(false)
+  video     Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@id([videoId, studentId])
+}
+
+model ImportantQuestion {
+  id        String @id @default(cuid())
+  courseId  String
+  sessionId String?
+  code      String?
+  unitNumber Int?
+  category  String?
+  bloomLevel String?
+  kind      QuestionKind
+  difficulty Difficulty @default(MEDIUM)
+  marks     Int?
+  prompt    String
+  options   Json?
+  modelAnswer String?
+  reference String?
+  examYear  String?
+  publishState PublishState @default(FACULTY_ONLY)
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+}
+
+// ───────── Running case & student projects ─────────
+model RunningCase {
+  id        String @id @default(cuid())
+  courseId  String @unique
+  title     String
+  problemStatement String?
+  content   Json?               // per-stage artefacts demonstrated by faculty
+  publishState PublishState @default(FACULTY_ONLY)
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model StudentProject {
+  id        String @id @default(cuid())
+  courseId  String
+  studentId String @unique @db.Uuid
+  title     String
+  problemStatement String?
+  targetUsers String?
+  solution  String?
+  sections  Json?               // SRS, diagrams, architecture, wireframes, test reports
+  screenshots String[]
+  showcaseEnabled Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  milestones Milestone[]
+}
+
+model MilestoneTemplate {
+  id        String @id @default(cuid())
+  sessionId String
+  title     String
+  description String?
+  position  Int
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  milestones Milestone[]
+}
+
+model Milestone {
+  id         String @id @default(cuid())
+  projectId  String
+  templateId String
+  status     MilestoneStatus @default(NOT_STARTED)
+  content    Json?
+  marks      Int?
+  submittedAt DateTime?
+  project    StudentProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  template   MilestoneTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  feedback   Feedback[]
+  @@unique([projectId, templateId])
+}
+
+// ───────── Feedback, progress, comms ─────────
+model Feedback {
+  id        String @id @default(cuid())
+  authorId  String @db.Uuid
+  body      String
+  marks     Int?
+  practicalSubmissionId String?
+  alaSubmissionId String?
+  milestoneId String?
+  createdAt DateTime @default(now())
+  author    User @relation("FeedbackAuthor", fields: [authorId], references: [id])
+  practicalSubmission PracticalSubmission? @relation(fields: [practicalSubmissionId], references: [id], onDelete: Cascade)
+  alaSubmission AlaSubmission? @relation(fields: [alaSubmissionId], references: [id], onDelete: Cascade)
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+}
+
+model StudentProgress {
+  id        String @id @default(cuid())
+  studentId String @db.Uuid
+  sessionId String
+  kind      ActivityKind @default(ACTIVITY)
+  itemKey   String               // e.g. "ppt", "notes", "activity:3"
+  completedAt DateTime @default(now())
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@unique([studentId, sessionId, itemKey])
+  @@index([studentId])
+}
+
+model StudentNote {
+  id        String @id @default(cuid())
+  studentId String @db.Uuid
+  sessionId String
+  body      String
+  updatedAt DateTime @updatedAt
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@unique([studentId, sessionId])
+}
+
+model Announcement {
+  id        String @id @default(cuid())
+  courseId  String
+  authorId  String @db.Uuid
+  title     String
+  body      String
+  kind      String @default("GENERAL")  // DEADLINE, MATERIAL, ACTIVITY, ASSESSMENT, PROJECT
+  publishAt DateTime @default(now())
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author    User @relation(fields: [authorId], references: [id])
+  @@index([courseId, publishAt])
+}
+
+model Notification {
+  id        String @id @default(cuid())
+  userId    String @db.Uuid
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, readAt])
+}

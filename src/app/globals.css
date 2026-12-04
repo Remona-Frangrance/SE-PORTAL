@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 245 247 255;
+  --surface: 255 255 255;
+  --ink: 18 24 44;
+  --muted: 92 103 125;
+  --line: 222 229 246;
+  --brand: 79 70 229;
+  --accent: 16 185 129;
+  --danger: 225 29 72;
+}
+
+.dark {
+  --bg: 11 16 30;
+  --surface: 19 27 46;
+  --ink: 238 242 255;
+  --muted: 148 163 194;
+  --line: 38 49 79;
+  --brand: 129 140 248;
+  --accent: 52 211 153;
+  --danger: 251 113 133;
+}
+
+body {
+  @apply bg-bg text-ink antialiased;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.08), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.07), transparent 34%);
+  background-attachment: fixed;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--brand));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.input {
+  @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none transition;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:brightness-110 disabled:opacity-50 transition;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium hover:border-brand/40 hover:bg-brand/5 transition;
+}
