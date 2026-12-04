@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -83,6 +83,7 @@ export async function registerStudent(_: unknown, form: FormData) {
       },
     });
     revalidatePath("/faculty/students");
+    revalidateTag("users");
     await startSession(updated.id, "STUDENT");
     redirect("/student");
   }
@@ -101,6 +102,7 @@ export async function registerStudent(_: unknown, form: FormData) {
   });
 
   revalidatePath("/faculty/students");
+  revalidateTag("users");
   await startSession(created.id, "STUDENT");
   redirect("/student");
 }

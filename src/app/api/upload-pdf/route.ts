@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import fs from "fs/promises";
 import path from "path";
 import { requireRole } from "@/lib/auth";
@@ -81,6 +81,7 @@ export async function POST(req: Request) {
     revalidatePath("/student");
     revalidatePath("/student/materials");
     revalidatePath("/student/sessions", "layout");
+    revalidateTag("portal-data");
 
     return NextResponse.json({ ok: true, id: created.id, url: created.url, title: created.title });
   } catch (err: any) {

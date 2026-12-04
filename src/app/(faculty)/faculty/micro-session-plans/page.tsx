@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getCachedUnits } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
 import { StateBadge } from "@/components/publish-control";
@@ -8,17 +10,26 @@ import { generateAndApproveSessionFromMicro, updateMicroSessionPlan, updateSessi
 
 export const dynamic = "force-dynamic";
 
-export default async function FacultyMicroSessionPlans({ searchParams }: { searchParams: { unit?: string } }) {
+export default async function FacultyMicroSessionPlans({ searchParams }: { searchParams: { unit?: string; page?: string } }) {
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
-  const units = await prisma.unit.findMany({ orderBy: { number: "asc" } });
-  const sessions = await prisma.session.findMany({
-    where: unitFilter ? { unit: { number: unitFilter } } : undefined,
-    orderBy: { number: "asc" },
-    include: { unit: true, micro: true, tracker: true },
-  });
+  const page = Math.max(1, Number(searchParams.page) || 1);
+  const pageSize = unitFilter ? 30 : 15;
+  const where = unitFilter ? { unit: { number: unitFilter } } : undefined;
 
-  const conducted = sessions.filter((s) => s.tracker?.status === "CONDUCTED").length;
-  const postponed = sessions.filter((s) => s.tracker?.status === "POSTPONED").length;
+  const [units, totalSessions, sessions, conducted, postponed] = await Promise.all([
+    getCachedUnits(),
+    prisma.session.count({ where }),
+    prisma.session.findMany({
+      where,
+      orderBy: { number: "asc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: { unit: { select: { number: true } }, micro: true, tracker: true },
+    }),
+    prisma.sessionTracker.count({ where: { ...(where ? { session: where } : {}), status: "CONDUCTED" } }),
+    prisma.sessionTracker.count({ where: { ...(where ? { session: where } : {}), status: "POSTPONED" } }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(totalSessions / pageSize));
 
   return (
     <div className="space-y-6">
@@ -32,9 +43,9 @@ export default async function FacultyMicroSessionPlans({ searchParams }: { searc
 
       {/* Unit Filter */}
       <div className="flex flex-wrap gap-2">
-        <a href="/faculty/micro-session-plans" className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${!unitFilter ? "border-brand bg-brand/10 text-brand" : "border-line bg-surface"}`}>
-          All Modules ({sessions.length})
-        </a>
+        <Link href="/faculty/micro-session-plans" prefetch={false} className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${!unitFilter ? "border-brand bg-brand/10 text-brand" : "border-line bg-surface"}`}>
+          All Modules ({totalSessions})
+        </Link>
         {units.map((u) => (
           <a
             key={u.id}
@@ -168,6 +179,20 @@ export default async function FacultyMicroSessionPlans({ searchParams }: { searc
           );
         })}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-muted">Page {page} of {totalPages} ({totalSessions} sessions)</span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Link href={`/faculty/micro-session-plans?page=${page - 1}`} prefetch={false} className="btn-ghost text-xs">← Previous</Link>
+            )}
+            {page < totalPages && (
+              <Link href={`/faculty/micro-session-plans?page=${page + 1}`} prefetch={false} className="btn-ghost text-xs">Next →</Link>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

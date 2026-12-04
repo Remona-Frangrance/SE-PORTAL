@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary, getCachedSessionsSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
 import { ActionForm } from "@/components/action-form";
@@ -8,12 +9,14 @@ import { addVideo, deleteVideo } from "@/actions/portal";
 export const dynamic = "force-dynamic";
 
 export default async function FacultyVideos() {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
-  const sessions = await prisma.session.findMany({ orderBy: { number: "asc" } });
-  const videos = await prisma.video.findMany({
-    orderBy: { session: { number: "asc" } },
-    include: { session: true, _count: { select: { states: true } } },
-  });
+  const [course, sessions, videos] = await Promise.all([
+    getPrimaryCourseSummary(),
+    getCachedSessionsSummary(),
+    prisma.video.findMany({
+      orderBy: { session: { number: "asc" } },
+      include: { session: { select: { number: true } }, _count: { select: { states: true } } },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">

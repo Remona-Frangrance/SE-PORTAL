@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
@@ -8,16 +9,23 @@ import { SESSION_COOKIE, SESSION_MAX_AGE, signSession, verifySession } from "./s
 
 export class AuthError extends Error { constructor(public status: 401 | 403, msg: string) { super(msg); } }
 
-/** Authoritative session: verifies our signed cookie, cached per-request so layout + page share one DB lookup. */
+const getCachedUserById = unstable_cache(
+  async (id: string) =>
+    prisma.user.findUnique({
+      where: { id },
+      select: { id: true, name: true, email: true, role: true, rollNo: true, isActive: true },
+    }),
+  ["session-user-by-id"],
+  { revalidate: 60, tags: ["users"] },
+);
+
+/** Authoritative session: verifies our signed cookie + short-TTL cached user check (revalidated via tag "users"). */
 export const getSessionUser = cache(async () => {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const payload = await verifySession(token);
   if (!payload) return null;
-  const user = await prisma.user.findUnique({
-    where: { id: payload.sub },
-    select: { id: true, name: true, email: true, role: true, rollNo: true, isActive: true },
-  });
+  const user = await getCachedUserById(payload.sub);
   return user && user.isActive ? user : null;
 });
 

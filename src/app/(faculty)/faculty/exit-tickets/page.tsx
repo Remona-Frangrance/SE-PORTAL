@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary, getCachedSessionsSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
 import { ActionButton, ActionForm } from "@/components/action-form";
@@ -8,16 +9,18 @@ import { createQuiz, addQuizQuestion, toggleQuizLive, deleteQuiz } from "@/actio
 export const dynamic = "force-dynamic";
 
 export default async function FacultyExitTickets() {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
-  const sessions = await prisma.session.findMany({ orderBy: { number: "asc" } });
-  const quizzes = await prisma.quiz.findMany({
-    orderBy: [{ mode: "desc" }, { createdAt: "desc" }],
-    include: {
-      session: true,
-      questions: { orderBy: { position: "asc" } },
-      responses: { include: { student: true }, orderBy: [{ score: "desc" }, { submittedAt: "asc" }] },
-    },
-  });
+  const [course, sessions, quizzes] = await Promise.all([
+    getPrimaryCourseSummary(),
+    getCachedSessionsSummary(),
+    prisma.quiz.findMany({
+      orderBy: [{ mode: "desc" }, { createdAt: "desc" }],
+      include: {
+        session: { select: { number: true } },
+        questions: { orderBy: { position: "asc" } },
+        responses: { include: { student: { select: { name: true } } }, orderBy: [{ score: "desc" }, { submittedAt: "asc" }] },
+      },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">

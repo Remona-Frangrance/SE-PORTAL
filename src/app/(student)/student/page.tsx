@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
-import { visibleWhere, publishedOnlyWhere } from "@/lib/queries";
+import { visibleWhere, publishedOnlyWhere, getPrimaryCourseSummary } from "@/lib/queries";
 import { PageTitle, Stat } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function StudentDashboard() {
     chapterPdfs,
     announcements,
   ] = await Promise.all([
-    prisma.course.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true, code: true, title: true } }),
+    getPrimaryCourseSummary(),
     prisma.session.count({ where: { ...vis, unit: vis } }),
     prisma.studentProgress.findMany({ where: { studentId: user.id }, select: { sessionId: true } }),
     prisma.practical.count({ where: vis }),

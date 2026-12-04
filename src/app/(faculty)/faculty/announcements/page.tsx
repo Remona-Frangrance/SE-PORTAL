@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -7,11 +8,13 @@ import { createAnnouncement, deleteAnnouncement } from "@/actions/portal";
 export const dynamic = "force-dynamic";
 
 export default async function FacultyAnnouncements() {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
-  const list = await prisma.announcement.findMany({
-    orderBy: { publishAt: "desc" },
-    include: { author: true },
-  });
+  const [course, list] = await Promise.all([
+    getPrimaryCourseSummary(),
+    prisma.announcement.findMany({
+      orderBy: { publishAt: "desc" },
+      include: { author: { select: { name: true } } },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">

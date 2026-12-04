@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourse } from "@/lib/queries";
 import { Empty } from "@/components/ui";
 import { getCourseFilePreviewData } from "@/lib/course-file-context";
 import { CourseFileShowcase } from "@/components/course-file-showcase";
@@ -6,7 +7,7 @@ import { CourseFileShowcase } from "@/components/course-file-showcase";
 export const dynamic = "force-dynamic";
 
 export default async function FacultyCourseFileShowcase({ searchParams }: { searchParams: { section?: string } }) {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
+  const course = await getPrimaryCourse();
   if (!course) return <Empty title="No course found" body="Run npm run db:seed first." />;
 
   const selected = (searchParams.section ?? "HOME").toUpperCase();

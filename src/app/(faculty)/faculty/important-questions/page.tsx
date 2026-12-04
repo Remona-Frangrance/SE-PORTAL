@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary, getCachedSessionsSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
 import { ActionForm } from "@/components/action-form";
@@ -11,28 +12,38 @@ export const dynamic = "force-dynamic";
 export default async function FacultyImportantQuestions({
   searchParams,
 }: {
-  searchParams: { unit?: string; kind?: string; q?: string };
+  searchParams: { unit?: string; kind?: string; q?: string; page?: string };
 }) {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
-  const sessions = await prisma.session.findMany({ orderBy: { number: "asc" } });
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
   const kindFilter = searchParams.kind?.trim();
   const q = searchParams.q?.trim();
+  const page = Math.max(1, Number(searchParams.page) || 1);
+  const pageSize = 40;
 
-  const questions = await prisma.importantQuestion.findMany({
-    where: {
-      ...(unitFilter ? { unitNumber: unitFilter } : {}),
-      ...(kindFilter ? { kind: kindFilter as any } : {}),
-      ...(q ? { OR: [{ prompt: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
-    },
-    orderBy: [{ unitNumber: "asc" }, { code: "asc" }],
-    include: { session: true },
-  });
+  const where = {
+    ...(unitFilter ? { unitNumber: unitFilter } : {}),
+    ...(kindFilter ? { kind: kindFilter as any } : {}),
+    ...(q ? { OR: [{ prompt: { contains: q, mode: "insensitive" as const } }, { code: { contains: q, mode: "insensitive" as const } }] } : {}),
+  };
+
+  const [course, sessions, totalCount, questions] = await Promise.all([
+    getPrimaryCourseSummary(),
+    getCachedSessionsSummary(),
+    prisma.importantQuestion.count({ where }),
+    prisma.importantQuestion.findMany({
+      where,
+      orderBy: [{ unitNumber: "asc" }, { code: "asc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: { session: { select: { number: true } } },
+    }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
     <div className="space-y-6">
       <PageTitle
-        title={`Important Questions & Assignment Bank (${questions.length})`}
+        title={`Important Questions & Assignment Bank (${totalCount})`}
         sub="Includes 225 session-wise questions, 30 MCQs, 24 Short Answer revision questions, and 4 Assignments (24 questions)."
       />
 
@@ -113,6 +124,32 @@ export default async function FacultyImportantQuestions({
           </div>
         ))}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-muted">Page {page} of {totalPages} ({totalCount} questions)</span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Link
+                href={`/faculty/important-questions?${new URLSearchParams({ ...(unitFilter ? { unit: String(unitFilter) } : {}), ...(kindFilter ? { kind: kindFilter } : {}), ...(q ? { q } : {}), page: String(page - 1) }).toString()}`}
+                prefetch={false}
+                className="btn-ghost text-xs"
+              >
+                ← Previous
+              </Link>
+            )}
+            {page < totalPages && (
+              <Link
+                href={`/faculty/important-questions?${new URLSearchParams({ ...(unitFilter ? { unit: String(unitFilter) } : {}), ...(kindFilter ? { kind: kindFilter } : {}), ...(q ? { q } : {}), page: String(page + 1) }).toString()}`}
+                prefetch={false}
+                className="btn-ghost text-xs"
+              >
+                Next →
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

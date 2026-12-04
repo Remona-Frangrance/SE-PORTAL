@@ -8,12 +8,13 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { ActionForm } from "@/components/action-form";
 import { CourseFilePreview } from "@/components/course-file-preview";
 import { getCourseFilePreviewData } from "@/lib/course-file-context";
+import { getPrimaryCourse } from "@/lib/queries";
 import { addCourseDocument, updateCourseDocument, addDocumentVersionRecord, deleteCourseDocument } from "@/actions/portal";
 
 export const dynamic = "force-dynamic";
 
 export default async function FacultyCourseFile({ searchParams }: { searchParams: { q?: string; cat?: string; vis?: string; expand?: string } }) {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
+  const course = await getPrimaryCourse();
   if (!course) return <Empty title="No course found" body="Run npm run db:seed first." />;
 
   const q = searchParams.q?.trim();
@@ -33,7 +34,7 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
       orderBy: [{ srNo: "asc" }, { createdAt: "asc" }],
       include: { versions: { orderBy: { version: "desc" } } },
     }),
-    getCourseFilePreviewData(course.id, true, undefined, course),
+    expandAll ? getCourseFilePreviewData(course.id, true, undefined, course) : Promise.resolve(null),
   ]);
 
   const facOnlyCount = allDocsCount.find((g) => g.publishState === "FACULTY_ONLY")?._count ?? 0;
@@ -152,10 +153,26 @@ export default async function FacultyCourseFile({ searchParams }: { searchParams
                 </ActionForm>
 
                 {/* Live Course File Content Preview (Sections A-Z) */}
-                {previewData && (
+                {previewData ? (
                   <div className="space-y-2">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Document Content Preview</h4>
                     <CourseFilePreview code={doc.sectionCode} items={items} data={previewData} isFaculty={true} />
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-xs">
+                    <span className="text-muted">Live table &amp; PDF preview loads on demand for fast performance.</span>
+                    <div className="flex gap-3">
+                      <Link
+                        href={`/faculty/course-file/showcase?section=${encodeURIComponent(doc.sectionCode ?? doc.id)}`}
+                        prefetch={false}
+                        className="font-semibold text-brand hover:underline"
+                      >
+                        Open Section {doc.sectionCode ?? ""} Showcase →
+                      </Link>
+                      <Link href="/faculty/course-file?expand=1" prefetch={false} className="font-medium text-muted hover:text-ink underline">
+                        Load All Previews
+                      </Link>
+                    </div>
                   </div>
                 )}
 

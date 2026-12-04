@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getCachedSessionsSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -24,7 +25,7 @@ export default async function FacultyMaterials({ searchParams }: { searchParams:
       orderBy: { number: "asc" },
       include: { sessions: { orderBy: { number: "asc" }, select: { id: true, number: true, title: true } } },
     }),
-    prisma.session.findMany({ orderBy: { number: "asc" }, select: { id: true, number: true, title: true } }),
+    getCachedSessionsSummary(),
   ]);
 
   const typeFilter = searchParams.type?.trim();

@@ -1,7 +1,7 @@
 "use server";
 import Papa from "papaparse";
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
@@ -49,6 +49,7 @@ export async function addStudent(_: unknown, form: FormData): Promise<ImportResu
   try {
     await createStudent(parsed.data, await defaultCourseId());
     revalidatePath("/faculty/students");
+    revalidateTag("users");
     return { ok: true, created: [{ email: parsed.data.email, name: parsed.data.name }], errors: [] };
   } catch (e) {
     return { ok: false, created: [], errors: [{ line: 1, message: (e as Error).message }] };
@@ -91,6 +92,7 @@ export async function importStudentsCsv(_: unknown, form: FormData): Promise<Imp
   }
   result.ok = result.errors.length === 0;
   revalidatePath("/faculty/students");
+  revalidateTag("users");
   return result;
 }
 
@@ -98,4 +100,5 @@ export async function setStudentActive(id: string, active: boolean) {
   await requireRole("FACULTY");
   await prisma.user.updateMany({ where: { id, role: "STUDENT" }, data: { isActive: active } });
   revalidatePath("/faculty/students");
+  revalidateTag("users");
 }

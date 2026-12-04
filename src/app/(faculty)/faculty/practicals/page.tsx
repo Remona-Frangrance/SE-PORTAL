@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary, getCachedSessionsSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { StateBadge } from "@/components/publish-control";
 import { UniversalPublishControl } from "@/components/universal-publish-control";
@@ -8,26 +9,32 @@ import { updatePractical, reviewPracticalSubmission, addPractical } from "@/acti
 
 export const dynamic = "force-dynamic";
 
-export default async function FacultyPracticals({ searchParams }: { searchParams: { unit?: string; view?: string } }) {
-  const course = await prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
+export default async function FacultyPracticals({ searchParams }: { searchParams: { unit?: string; view?: string; page?: string } }) {
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
   const tab = searchParams.view === "submissions" ? "submissions" : "catalog";
+  const page = Math.max(1, Number(searchParams.page) || 1);
+  const pageSize = unitFilter ? 50 : 20;
+  const where = unitFilter ? { unitNumber: unitFilter } : undefined;
 
-  const practicals = await prisma.practical.findMany({
-    where: unitFilter ? { unitNumber: unitFilter } : undefined,
-    orderBy: { number: "asc" },
-    include: { _count: { select: { submissions: true } }, session: true },
-  });
-
-  const submissions =
+  const [course, sessions, totalPracticals, practicals, submissions] = await Promise.all([
+    getPrimaryCourseSummary(),
+    getCachedSessionsSummary(),
+    prisma.practical.count({ where }),
+    prisma.practical.findMany({
+      where,
+      orderBy: { number: "asc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: { _count: { select: { submissions: true } }, session: { select: { number: true } } },
+    }),
     tab === "submissions"
-      ? await prisma.practicalSubmission.findMany({
+      ? prisma.practicalSubmission.findMany({
           orderBy: { updatedAt: "desc" },
-          include: { practical: true, student: true, feedback: { orderBy: { createdAt: "desc" }, take: 1 } },
+          include: { practical: { select: { number: true, title: true } }, student: { select: { name: true, rollNo: true, email: true } }, feedback: { orderBy: { createdAt: "desc" }, take: 1 } },
         })
-      : [];
-
-  const sessions = await prisma.session.findMany({ orderBy: { number: "asc" } });
+      : Promise.resolve([]),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(totalPracticals / pageSize));
 
   return (
     <div className="space-y-6">
@@ -38,7 +45,7 @@ export default async function FacultyPracticals({ searchParams }: { searchParams
         />
         <div className="flex gap-2">
           <Link href="/faculty/practicals" className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${tab === "catalog" ? "border-brand bg-brand/10 text-brand" : "border-line bg-surface"}`}>
-            All Practicals ({practicals.length})
+            All Practicals ({totalPracticals})
           </Link>
           <Link href="/faculty/practicals?view=submissions" className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${tab === "submissions" ? "border-brand bg-brand/10 text-brand" : "border-line bg-surface"}`}>
             Student Submissions
@@ -145,6 +152,20 @@ export default async function FacultyPracticals({ searchParams }: { searchParams
               </details>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="text-muted">Page {page} of {totalPages} ({totalPracticals} practicals)</span>
+              <div className="flex gap-2">
+                {page > 1 && (
+                  <Link href={`/faculty/practicals?page=${page - 1}`} prefetch={false} className="btn-ghost text-xs">← Previous</Link>
+                )}
+                {page < totalPages && (
+                  <Link href={`/faculty/practicals?page=${page + 1}`} prefetch={false} className="btn-ghost text-xs">Next →</Link>
+                )}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

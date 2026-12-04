@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, ExternalLink, FileText, GraduationCap, Grid, ShieldCheck } from "lucide-react";
 import { CourseFilePreview, type CourseFilePreviewData } from "@/components/course-file-preview";
 import { getSectionPdf } from "@/lib/course-file-pdfs";
+import { LazyPdfFrame } from "@/components/lazy-pdf-frame";
 
 export interface ShowcaseDoc {
   id: string;
@@ -160,8 +161,8 @@ export function CourseFileShowcase({
                 <div className="relative h-64 w-full overflow-hidden border-b border-line bg-zinc-900">
                   {secPdf ? (
                     <>
-                      <iframe
-                        loading="lazy"
+                      <LazyPdfFrame
+                        eager={idx < 4}
                         src={`${secPdf.file}#toolbar=0&navpanes=0&scrollbar=0&page=1&view=FitH`}
                         title={doc.title}
                         className="h-full w-full bg-white"

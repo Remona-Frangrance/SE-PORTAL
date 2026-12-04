@@ -9,28 +9,38 @@ export const dynamic = "force-dynamic";
 export default async function StudentQuestions({
   searchParams,
 }: {
-  searchParams: { unit?: string; kind?: string; q?: string };
+  searchParams: { unit?: string; kind?: string; q?: string; page?: string };
 }) {
   await requirePageRole("STUDENT");
   const pub = publishedOnlyWhere();
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
   const kindFilter = searchParams.kind?.trim();
   const q = searchParams.q?.trim();
+  const page = Math.max(1, Number(searchParams.page) || 1);
+  const pageSize = 40;
 
-  const questions = await prisma.importantQuestion.findMany({
-    where: {
-      ...pub,
-      ...(unitFilter ? { unitNumber: unitFilter } : {}),
-      ...(kindFilter ? { kind: kindFilter as any } : {}),
-      ...(q ? { OR: [{ prompt: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
-    },
-    orderBy: [{ unitNumber: "asc" }, { code: "asc" }],
-  });
+  const where = {
+    ...pub,
+    ...(unitFilter ? { unitNumber: unitFilter } : {}),
+    ...(kindFilter ? { kind: kindFilter as any } : {}),
+    ...(q ? { OR: [{ prompt: { contains: q, mode: "insensitive" as const } }, { code: { contains: q, mode: "insensitive" as const } }] } : {}),
+  };
+
+  const [totalCount, questions] = await Promise.all([
+    prisma.importantQuestion.count({ where }),
+    prisma.importantQuestion.findMany({
+      where,
+      orderBy: [{ unitNumber: "asc" }, { code: "asc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
     <div className="space-y-6">
       <PageTitle
-        title={`Important Questions & Assignment Bank (${questions.length})`}
+        title={`Important Questions & Assignment Bank (${totalCount})`}
         sub="Study Real-Life, Case-Based, Open-Book, Short Answer, Assignment & MCQ practice questions organized by unit and Bloom level."
       />
 
@@ -82,6 +92,32 @@ export default async function StudentQuestions({
           );
         })}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-muted">Page {page} of {totalPages} ({totalCount} questions)</span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Link
+                href={`/student/questions?${new URLSearchParams({ ...(unitFilter ? { unit: String(unitFilter) } : {}), ...(kindFilter ? { kind: kindFilter } : {}), ...(q ? { q } : {}), page: String(page - 1) }).toString()}`}
+                prefetch={false}
+                className="btn-ghost text-xs"
+              >
+                ← Previous
+              </Link>
+            )}
+            {page < totalPages && (
+              <Link
+                href={`/student/questions?${new URLSearchParams({ ...(unitFilter ? { unit: String(unitFilter) } : {}), ...(kindFilter ? { kind: kindFilter } : {}), ...(q ? { q } : {}), page: String(page + 1) }).toString()}`}
+                prefetch={false}
+                className="btn-ghost text-xs"
+              >
+                Next →
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary } from "@/lib/queries";
 import { PageTitle, Stat } from "@/components/ui";
 import { ModuleProgressChart } from "@/components/analytics-charts";
 
@@ -23,7 +24,7 @@ export default async function FacultyDashboard() {
     recentSubs,
     unitBreakdown,
   ] = await Promise.all([
-    prisma.course.findFirst({ orderBy: { createdAt: "asc" }, select: { code: true, title: true, facultyName: true, academicYear: true } }),
+    getPrimaryCourseSummary(),
     prisma.user.count({ where: { role: "STUDENT", isActive: true } }),
     prisma.unit.count(),
     prisma.session.count(),

@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
@@ -47,6 +47,8 @@ function revalidateAll() {
   }
   revalidatePath("/student/sessions", "layout");
   revalidatePath("/student/practicals", "layout");
+  revalidateTag("portal-data");
+  revalidateTag("users");
 }
 
 export type PublishModel =

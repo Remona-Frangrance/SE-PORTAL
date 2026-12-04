@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { PublishState } from "@prisma/client";
 import { prisma } from "./prisma";
 
@@ -17,12 +18,55 @@ export function publishedOnlyWhere() {
   return { publishState: "PUBLISHED" as PublishState };
 }
 
-export function isVisibleToStudent(publishState: PublishState, publishAt?: Date | null) {
+export function isVisibleToStudent(publishState: PublishState, publishAt?: Date | string | null) {
   if (publishState === "PUBLISHED") return true;
-  if (publishState === "SCHEDULED" && publishAt) return publishAt <= new Date();
+  if (publishState === "SCHEDULED" && publishAt) return new Date(publishAt) <= new Date();
   return false;
 }
 
-export const getPrimaryCourse = cache(async () => {
-  return prisma.course.findFirst({ orderBy: { createdAt: "asc" } });
-});
+const getCachedPrimaryCourse = unstable_cache(
+  async () => prisma.course.findFirst({ orderBy: { createdAt: "asc" } }),
+  ["primary-course-full"],
+  { revalidate: 120, tags: ["portal-data"] },
+);
+
+const getCachedPrimaryCourseSummary = unstable_cache(
+  async () =>
+    prisma.course.findFirst({
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        facultyName: true,
+        academicYear: true,
+        department: true,
+        semester: true,
+      },
+    }),
+  ["primary-course-summary"],
+  { revalidate: 120, tags: ["portal-data"] },
+);
+
+export const getPrimaryCourse = cache(async () => getCachedPrimaryCourse());
+export const getPrimaryCourseSummary = cache(async () => getCachedPrimaryCourseSummary());
+
+export const getCachedUnits = unstable_cache(
+  async () =>
+    prisma.unit.findMany({
+      orderBy: { number: "asc" },
+      select: { id: true, number: true, title: true, coCode: true, weightagePct: true, publishState: true, publishAt: true },
+    }),
+  ["portal-units-list"],
+  { revalidate: 120, tags: ["portal-data"] },
+);
+
+export const getCachedSessionsSummary = unstable_cache(
+  async () =>
+    prisma.session.findMany({
+      orderBy: { number: "asc" },
+      select: { id: true, unitId: true, number: true, title: true, publishState: true, publishAt: true },
+    }),
+  ["portal-sessions-summary"],
+  { revalidate: 120, tags: ["portal-data"] },
+);

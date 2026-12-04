@@ -1,7 +1,7 @@
 "use server";
 import Papa from "papaparse";
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 
@@ -20,6 +20,7 @@ const paths = () => {
     "/student/sessions",
   ].forEach((p) => revalidatePath(p));
   revalidatePath("/student/sessions", "layout");
+  revalidateTag("portal-data");
 };
 const txt = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 const int = z.coerce.number().int().min(1).max(999);

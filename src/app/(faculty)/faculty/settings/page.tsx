@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPrimaryCourseSummary } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { addFacultyMember, resetUserPassword } from "@/actions/portal";
@@ -7,9 +8,9 @@ export const dynamic = "force-dynamic";
 
 export default async function FacultySettings() {
   const [facultyList, students, course] = await Promise.all([
-    prisma.user.findMany({ where: { role: "FACULTY" }, orderBy: { name: "asc" } }),
-    prisma.user.findMany({ where: { role: "STUDENT" }, orderBy: { name: "asc" }, take: 50 }),
-    prisma.course.findFirst({ orderBy: { createdAt: "asc" } }),
+    prisma.user.findMany({ where: { role: "FACULTY" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, role: true } }),
+    prisma.user.findMany({ where: { role: "STUDENT" }, orderBy: { name: "asc" }, take: 50, select: { id: true, name: true, email: true, role: true } }),
+    getPrimaryCourseSummary(),
   ]);
 
   return (
