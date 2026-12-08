@@ -6,7 +6,6 @@ import { isVisibleToStudent, visibleWhere, publishedOnlyWhere } from "@/lib/quer
 import { PageTitle } from "@/components/ui";
 import { ProgressToggle, StudentNoteEditor } from "@/components/student-session-widgets";
 import { StudentQuizPlayer } from "@/components/student-quiz-player";
-import { PoeActivityStudio } from "@/components/poe-activity-studio";
 import { ActionForm } from "@/components/action-form";
 import { getPlmSession } from "@/lib/plm-activities";
 import { submitDoubt } from "@/actions/student";
@@ -84,34 +83,39 @@ export default async function StudentSessionLearningPage({ params }: { params: {
         sub={`Unit ${session.unit.number}: ${session.unit.title}`}
       />
 
-      {/* Interactive Predict -> Observe -> Explain Activity & Feedback */}
+      {/* Clean New-Tab Launcher Card for Interactive Flashcard Activity */}
       {plmPlan && (
-        <PoeActivityStudio
-          sessionId={session.id}
-          plan={plmPlan}
-          initialLog={
-            activityLog
-              ? {
-                  id: activityLog.id,
-                  prediction: activityLog.prediction,
-                  predictedAt: activityLog.predictedAt?.toISOString() ?? null,
-                  observation: activityLog.observation,
-                  observedAt: activityLog.observedAt?.toISOString() ?? null,
-                  explanation: activityLog.explanation,
-                  explainedAt: activityLog.explainedAt?.toISOString() ?? null,
-                  activityDone: activityLog.activityDone,
-                  evidenceUrl: activityLog.evidenceUrl,
-                  feedbackRating: activityLog.feedbackRating,
-                  confidence: activityLog.confidence,
-                  muddiestPoint: activityLog.muddiestPoint,
-                  feedbackText: activityLog.feedbackText,
-                  facultyRemark: activityLog.facultyRemark,
-                  reviewedAt: activityLog.reviewedAt?.toISOString() ?? null,
-                  submittedAt: activityLog.submittedAt?.toISOString() ?? null,
-                }
-              : null
-          }
-        />
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-violet-50 p-5 shadow-sm">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 font-bold text-white">
+                Interactive Lab
+              </span>
+              <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-slate-600 border border-slate-200">
+                {plmPlan.sessionType}
+              </span>
+              {activityLog?.submittedAt ? (
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                  Completed ✓
+                </span>
+              ) : activityLog?.predictedAt ? (
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800">
+                  In Progress
+                </span>
+              ) : null}
+            </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">{plmPlan.activityName}</h2>
+          </div>
+
+          <a
+            href={`/activity/${session.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95"
+          >
+            Open Interactive Activity in New Tab ↗
+          </a>
+        </section>
       )}
 
       {/* Overview & Learning Objectives */}

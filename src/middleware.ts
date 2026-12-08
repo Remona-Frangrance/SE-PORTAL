@@ -4,7 +4,7 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
 // Coarse gate. Fine-grained authorization is enforced again on the server (lib/auth.ts).
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const needsAuth = path.startsWith("/faculty") || path.startsWith("/student");
+  const needsAuth = path.startsWith("/faculty") || path.startsWith("/student") || path.startsWith("/activity");
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
 

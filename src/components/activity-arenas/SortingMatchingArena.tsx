@@ -169,203 +169,234 @@ const SORTING_CONFIGS: Record<
 
 export function SortingHatArena({ sessionNumber }: { sessionNumber: number }) {
   const cfg = SORTING_CONFIGS[sessionNumber] ?? SORTING_CONFIGS[1];
-  const [selectedId, setSelectedId] = useState<string | null>(cfg.cards[0]?.id ?? null);
+  const [deckIdx, setDeckIdx] = useState(0);
   const [placed, setPlaced] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
+  const [viewMode, setViewMode] = useState<"deck" | "all" | "curve">("deck");
   const [curveStep, setCurveStep] = useState<"hw" | "ideal" | "real">("hw");
 
+  const activeCard = cfg.cards[deckIdx] ?? cfg.cards[0];
   const placedCount = Object.keys(placed).length;
   const correctCount = cfg.cards.filter((c) => placed[c.id] === c.bucket).length;
 
-  function assignToBucket(bucketId: string) {
-    if (!selectedId) return;
-    setPlaced((prev) => ({ ...prev, [selectedId]: bucketId }));
+  function assignCard(cardId: string, bucketId: string) {
+    const nextPlaced = { ...placed, [cardId]: bucketId };
+    setPlaced(nextPlaced);
     setChecked(false);
-    const nextUnplaced = cfg.cards.find((c) => c.id !== selectedId && !placed[c.id]);
-    setSelectedId(nextUnplaced?.id ?? null);
+    const nextUnplacedIdx = cfg.cards.findIndex((c, idx) => idx > deckIdx && !nextPlaced[c.id]);
+    const wrapIdx = cfg.cards.findIndex((c) => !nextPlaced[c.id]);
+    if (nextUnplacedIdx >= 0) setDeckIdx(nextUnplacedIdx);
+    else if (wrapIdx >= 0) setDeckIdx(wrapIdx);
+    else setChecked(true);
   }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-indigo-500/30 bg-surface p-4 space-y-3">
+      <div className="rounded-2xl border border-indigo-200 bg-white p-4 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 className="text-sm font-bold text-ink">{cfg.title}</h4>
-            <p className="text-xs text-muted">{cfg.subtitle}</p>
+            <h4 className="text-sm font-bold text-slate-900">{cfg.title}</h4>
+            <p className="text-xs text-slate-500">Tap a category pill below to sort each visual flashcard.</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-              {placedCount} / {cfg.cards.length} Sorted
-            </span>
-            {placedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("deck")}
+              className={`rounded-lg px-2.5 py-1 font-semibold ${viewMode === "deck" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}
+            >
+              Flashcard Deck
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("all")}
+              className={`rounded-lg px-2.5 py-1 font-semibold ${viewMode === "all" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}
+            >
+              All ({placedCount}/{cfg.cards.length})
+            </button>
+            {cfg.hasFailureCurveDemo && (
               <button
                 type="button"
-                onClick={() => setChecked(true)}
-                className="btn !py-1 !px-3 text-xs"
+                onClick={() => setViewMode("curve")}
+                className={`rounded-lg px-2.5 py-1 font-semibold ${viewMode === "curve" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}
               >
-                <Play className="h-3 w-3" /> Check Answers
+                Failure Curve
               </button>
             )}
             <button
               type="button"
-              onClick={() => { setPlaced({}); setChecked(false); setSelectedId(cfg.cards[0]?.id ?? null); }}
-              className="btn-ghost !py-1 !px-2 text-xs"
-              title="Reset board"
+              onClick={() => { setPlaced({}); setChecked(false); setDeckIdx(0); setViewMode("deck"); }}
+              className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
+              title="Reset deck"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Unplaced Visual Picture Cards */}
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          {cfg.cards.map((card) => {
-            const curBucket = placed[card.id];
-            const isSelected = selectedId === card.id;
-            const isRight = checked && curBucket === card.bucket;
-            const isWrong = checked && curBucket && curBucket !== card.bucket;
-            return (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => setSelectedId(card.id)}
-                className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition ${
-                  isSelected
-                    ? "border-indigo-600 bg-indigo-500/10 ring-2 ring-indigo-500/40 scale-[1.02]"
-                    : isRight
-                      ? "border-emerald-500 bg-emerald-500/10"
-                      : isWrong
-                        ? "border-rose-500 bg-rose-500/10"
-                        : curBucket
-                          ? "border-line bg-bg opacity-75"
-                          : "border-line bg-surface hover:border-indigo-400"
-                }`}
-              >
-                <CardArtwork kind={card.svg} color={card.color} />
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-ink leading-tight">{card.label}</p>
-                  <p className="text-[10px] text-muted">{card.hint}</p>
-                </div>
-                {curBucket && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10px] font-semibold border border-line">
-                    {isRight && <CheckCircle2 className="h-3 w-3 text-emerald-600" />}
-                    {isWrong && <XCircle className="h-3 w-3 text-rose-600" />}
-                    {cfg.buckets.find((b) => b.id === curBucket)?.label.split(" ")[0]}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {/* MODE 1: BEAUTIFUL FOCUSED FLASHCARD DECK */}
+        {viewMode === "deck" && activeCard && (
+          <div className="mx-auto max-w-xl space-y-5">
+            {/* Progress Dots */}
+            <div className="flex items-center justify-center gap-1.5">
+              {cfg.cards.map((c, idx) => {
+                const ans = placed[c.id];
+                const ok = checked && ans === c.bucket;
+                const bad = checked && ans && ans !== c.bucket;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setDeckIdx(idx)}
+                    className={`h-2.5 rounded-full transition-all ${
+                      idx === deckIdx
+                        ? "w-7 bg-indigo-600"
+                        : ok
+                          ? "w-2.5 bg-emerald-500"
+                          : bad
+                            ? "w-2.5 bg-rose-500"
+                            : ans
+                              ? "w-2.5 bg-indigo-300"
+                              : "w-2.5 bg-slate-200"
+                    }`}
+                  />
+                );
+              })}
+            </div>
 
-        {/* Target Floor Concept Buckets */}
-        <div className="space-y-1.5 pt-1">
-          <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-            {selectedId
-              ? `Tap the target bucket for "${cfg.cards.find((c) => c.id === selectedId)?.label}":`
-              : "Tap any card above to move or re-sort it:"}
-          </p>
-          <div className={`grid gap-2 sm:grid-cols-2 ${cfg.buckets.length >= 4 ? "lg:grid-cols-5" : "lg:grid-cols-3"}`}>
-            {cfg.buckets.map((b) => {
-              const items = cfg.cards.filter((c) => placed[c.id] === b.id);
+            {/* Hero Flashcard */}
+            <div className="flex flex-col items-center rounded-3xl border-2 border-indigo-100 bg-gradient-to-br from-slate-50 to-indigo-50/50 p-6 sm:p-8 text-center shadow-inner">
+              <span className="mb-3 rounded-full bg-white px-3 py-0.5 text-[11px] font-bold text-indigo-600 shadow-sm">
+                Flashcard {deckIdx + 1} of {cfg.cards.length}
+              </span>
+              <div className="scale-125 my-2">
+                <CardArtwork kind={activeCard.svg} color={activeCard.color} />
+              </div>
+              <h5 className="mt-4 text-lg font-bold text-slate-900">{activeCard.label}</h5>
+              <p className="mt-1 text-xs text-slate-500">{activeCard.hint}</p>
+
+              {placed[activeCard.id] && (
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold shadow-sm">
+                  {checked && placed[activeCard.id] === activeCard.bucket && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+                  {checked && placed[activeCard.id] !== activeCard.bucket && <XCircle className="h-3.5 w-3.5 text-rose-600" />}
+                  Sorted: {cfg.buckets.find((b) => b.id === placed[activeCard.id])?.label}
+                </div>
+              )}
+            </div>
+
+            {/* Clean Category Pill Buttons */}
+            <div className="flex flex-wrap justify-center gap-2">
+              {cfg.buckets.map((b) => {
+                const selected = placed[activeCard.id] === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => assignCard(activeCard.id, b.id)}
+                    className={`rounded-xl border-2 px-3.5 py-2 text-xs font-bold transition hover:scale-[1.02] ${
+                      selected ? "ring-2 ring-indigo-600 " + b.tone : b.tone
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {placedCount === cfg.cards.length && (
+              <div className={`rounded-2xl border p-3 text-center text-xs font-bold ${
+                correctCount === cfg.cards.length
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  : "border-amber-300 bg-amber-50 text-amber-800"
+              }`}>
+                Deck Complete! Score: {correctCount} / {cfg.cards.length}{" "}
+                {correctCount === cfg.cards.length ? "— Perfect Match!" : "— Click any dot above to fix red mismatches."}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MODE 2: COMPACT OVERVIEW GRID */}
+        {viewMode === "all" && (
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            {cfg.cards.map((card, idx) => {
+              const cur = placed[card.id];
+              const ok = checked && cur === card.bucket;
+              const bad = checked && cur && cur !== card.bucket;
               return (
                 <button
-                  key={b.id}
+                  key={card.id}
                   type="button"
-                  onClick={() => assignToBucket(b.id)}
-                  className={`flex flex-col items-start justify-between rounded-xl border-2 border-dashed p-3 text-left transition hover:scale-[1.01] ${b.tone}`}
+                  onClick={() => { setDeckIdx(idx); setViewMode("deck"); }}
+                  className={`flex flex-col items-center gap-2 rounded-2xl border p-3 text-center transition ${
+                    ok ? "border-emerald-400 bg-emerald-50" : bad ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-slate-50 hover:border-indigo-400"
+                  }`}
                 >
-                  <span className="text-xs font-bold">{b.label}</span>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {items.length === 0 ? (
-                      <span className="text-[10px] opacity-70">Drop cards here</span>
-                    ) : (
-                      items.map((it) => (
-                        <span key={it.id} className="rounded bg-white/80 dark:bg-black/40 px-1.5 py-0.5 text-[10px] font-medium text-ink">
-                          {it.label}
-                        </span>
-                      ))
-                    )}
-                  </div>
+                  <CardArtwork kind={card.svg} color={card.color} />
+                  <p className="text-xs font-bold text-slate-900">{card.label}</p>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                    {cur ? cfg.buckets.find((b) => b.id === cur)?.label.split(" ")[0] : "Tap to Sort"}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
-
-        {checked && (
-          <div className={`rounded-lg border px-3 py-2 text-xs font-semibold ${correctCount === cfg.cards.length ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>
-            Score: {correctCount} / {cfg.cards.length} correct!{" "}
-            {correctCount === cfg.cards.length
-              ? "Every picture card matched cleanly!"
-              : "Red cards show mismatches — click them and re-assign to see why!"}
-          </div>
         )}
-      </div>
 
-      {/* Live Animated Bathtub vs Software Failure Curve for Session 1 */}
-      {cfg.hasFailureCurveDemo && (
-        <div className="rounded-xl border border-line bg-surface p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
-                Observe Experiment: Hardware Bathtub vs Software Failure Curve
-              </h4>
-              <p className="text-xs text-muted">Switch curve mode to watch how change spikes make software deteriorate without physical wear-out.</p>
-            </div>
-            <div className="flex gap-1.5 text-xs">
+        {/* MODE 3: FAILURE CURVE VISUAL FOR SESSION 1 */}
+        {viewMode === "curve" && cfg.hasFailureCurveDemo && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-1.5 text-xs">
               {[
-                { k: "hw", label: "Hardware Curve" },
+                { k: "hw", label: "Hardware Bathtub" },
                 { k: "ideal", label: "Ideal Software" },
                 { k: "real", label: "Actual Software (Updates)" },
               ].map((m) => (
                 <button
                   key={m.k}
                   type="button"
-                  onClick={() => setCurveStep(m.k as any)}
-                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                    curveStep === m.k ? "bg-indigo-600 text-white" : "border border-line bg-bg text-muted hover:text-ink"
+                  onClick={() => setCurveStep(m.k as "hw" | "ideal" | "real")}
+                  className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                    curveStep === m.k ? "bg-indigo-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-700"
                   }`}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
-          </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <svg viewBox="0 0 420 150" className="h-44 w-full">
+                <line x1="35" y1="15" x2="35" y2="125" stroke="#94a3b8" strokeWidth="1.5" />
+                <line x1="35" y1="125" x2="400" y2="125" stroke="#94a3b8" strokeWidth="1.5" />
+                <text x="8" y="70" fontSize="9" fill="#64748b" transform="rotate(-90 12 70)">Failure Rate</text>
+                <text x="195" y="142" fontSize="9" fill="#64748b">Time / Releases →</text>
 
-          <div className="rounded-lg border border-line bg-white dark:bg-zinc-950 p-3">
-            <svg viewBox="0 0 420 150" className="w-full h-36">
-              <line x1="35" y1="15" x2="35" y2="125" stroke="#94a3b8" strokeWidth="1.5" />
-              <line x1="35" y1="125" x2="400" y2="125" stroke="#94a3b8" strokeWidth="1.5" />
-              <text x="8" y="70" fontSize="9" fill="#64748b" transform="rotate(-90 12 70)">Failure Rate</text>
-              <text x="195" y="142" fontSize="9" fill="#64748b">Time / Releases →</text>
-
-              {curveStep === "hw" && (
-                <>
-                  <path d="M 40 30 Q 75 110 130 112 L 290 112 Q 350 110 388 22" fill="none" stroke="#e11d48" strokeWidth="3.5" />
-                  <text x="55" y="45" fontSize="9" fill="#e11d48" fontWeight="bold">Infant Mortality</text>
-                  <text x="315" y="45" fontSize="9" fill="#e11d48" fontWeight="bold">Wear-Out (Battery dies!)</text>
-                </>
-              )}
-              {curveStep === "ideal" && (
-                <>
-                  <path d="M 40 30 Q 80 108 135 110 L 390 110" fill="none" stroke="#10b981" strokeWidth="3.5" />
-                  <text x="150" y="96" fontSize="10" fill="#10b981" fontWeight="bold">Never wears out physically if unchanged!</text>
-                </>
-              )}
-              {curveStep === "real" && (
-                <>
-                  <path d="M 40 30 Q 78 108 130 110 L 390 110" fill="none" stroke="#10b981" strokeWidth="1.5" strokeDasharray="4 4" />
-                  <path d="M 40 30 Q 75 108 125 110 L 145 55 L 180 102 L 220 42 L 265 96 L 305 32 L 355 86 L 390 80" fill="none" stroke="#4f46e5" strokeWidth="3.2" />
-                  <text x="148" y="48" fontSize="8.5" fill="#4f46e5" fontWeight="bold">Change 1</text>
-                  <text x="223" y="36" fontSize="8.5" fill="#4f46e5" fontWeight="bold">Change 2</text>
-                  <text x="308" y="26" fontSize="8.5" fill="#4f46e5" fontWeight="bold">Deterioration Spike!</text>
-                </>
-              )}
-            </svg>
+                {curveStep === "hw" && (
+                  <>
+                    <path d="M 40 30 Q 75 110 130 112 L 290 112 Q 350 110 388 22" fill="none" stroke="#e11d48" strokeWidth="3.5" />
+                    <text x="55" y="45" fontSize="9" fill="#e11d48" fontWeight="bold">Infant Mortality</text>
+                    <text x="315" y="45" fontSize="9" fill="#e11d48" fontWeight="bold">Wear-Out</text>
+                  </>
+                )}
+                {curveStep === "ideal" && (
+                  <>
+                    <path d="M 40 30 Q 80 108 135 110 L 390 110" fill="none" stroke="#10b981" strokeWidth="3.5" />
+                    <text x="145" y="96" fontSize="10" fill="#10b981" fontWeight="bold">Zero physical wear-out if unchanged!</text>
+                  </>
+                )}
+                {curveStep === "real" && (
+                  <>
+                    <path d="M 40 30 Q 78 108 130 110 L 390 110" fill="none" stroke="#10b981" strokeWidth="1.5" strokeDasharray="4 4" />
+                    <path d="M 40 30 Q 75 108 125 110 L 145 55 L 180 102 L 220 42 L 265 96 L 305 32 L 355 86 L 390 80" fill="none" stroke="#4f46e5" strokeWidth="3.2" />
+                    <text x="148" y="48" fontSize="8.5" fill="#4f46e5" fontWeight="bold">Change 1</text>
+                    <text x="223" y="36" fontSize="8.5" fill="#4f46e5" fontWeight="bold">Change 2</text>
+                    <text x="308" y="26" fontSize="8.5" fill="#4f46e5" fontWeight="bold">Deterioration Spike!</text>
+                  </>
+                )}
+              </svg>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
