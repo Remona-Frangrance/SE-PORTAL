@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Eye,
   HelpCircle,
@@ -12,13 +13,13 @@ import {
   Link2,
   Lock,
   PauseCircle,
-  Play,
   Sparkles,
   Star,
 } from "lucide-react";
 import type { PlmSessionPlan } from "@/lib/plm-types";
 import { savePoeStep, saveActivityEvidence } from "@/actions/student";
 import { ActionForm } from "@/components/action-form";
+import { InteractiveArenaRouter } from "@/components/activity-arenas/InteractiveArenaRouter";
 
 export interface StudentActivityLogView {
   id: string;
@@ -58,7 +59,6 @@ export function PoeActivityStudio({
   compact?: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"poe" | "plan" | "prep">("poe");
   const [log, setLog] = useState<StudentActivityLogView | null>(initialLog);
 
   // POE inputs
@@ -66,11 +66,8 @@ export function PoeActivityStudio({
   const [observationText, setObservationText] = useState(initialLog?.observation ?? "");
   const [explanationText, setExplanationText] = useState(initialLog?.explanation ?? "");
 
-  // Interactive pause timer & step-by-step observation reveal
+  // Interactive pause timer
   const [pauseLeft, setPauseLeft] = useState<number | null>(null);
-  const [revealedObsCount, setRevealedObsCount] = useState<number>(
-    initialLog?.observedAt ? plan.poe.observePoints.length : 1,
-  );
   const [stepMsg, setStepMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -97,7 +94,7 @@ export function PoeActivityStudio({
         setStepMsg({ ok: false, text: res.error || "Could not save response." });
         return;
       }
-      const saved = (res as any).log;
+      const saved = (res as { log?: { id?: string } }).log;
       setLog((prev) => ({
         ...(prev ?? {
           id: saved?.id ?? "temp",
@@ -125,9 +122,9 @@ export function PoeActivityStudio({
         ok: true,
         text:
           step === "PREDICT"
-            ? "Prediction locked! Step 2 (Observe) is now unlocked."
+            ? "Prediction locked! Perform the live experiment below and record your observation."
             : step === "OBSERVE"
-              ? "Observation recorded! Step 3 (Explain) is now unlocked."
+              ? "Observation saved! Step 3 (Explain) is now unlocked."
               : "Explanation saved to your learning log!",
       });
       router.refresh();
@@ -135,13 +132,13 @@ export function PoeActivityStudio({
   }
 
   return (
-    <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-500/5 via-surface to-emerald-500/5 p-5 sm:p-6 shadow-sm space-y-6">
+    <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-500/5 via-surface to-emerald-500/5 p-5 sm:p-6 shadow-sm space-y-5">
       {/* Studio Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div className="space-y-1.5 max-w-3xl">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 font-semibold text-white">
-              Session {plan.sessionNumber} Interactive Activity
+              Session {plan.sessionNumber} Interactive Lab
             </span>
             <span className="rounded-full bg-violet-500/15 px-2.5 py-0.5 font-semibold text-violet-700 dark:text-violet-300">
               {plan.sessionType}
@@ -180,7 +177,7 @@ export function PoeActivityStudio({
                 : hasObserved
                   ? "Step 3/3: Explain Pending"
                   : hasPredicted
-                    ? "Step 2/3: Observe Pending"
+                    ? "Step 2/3: Run Lab & Observe"
                     : "Step 1/3: Predict to Begin"}
           </span>
           {log?.submittedAt && (
@@ -189,43 +186,6 @@ export function PoeActivityStudio({
             </span>
           )}
         </div>
-      </div>
-
-      {/* Mode Switch Tabs */}
-      <div className="flex flex-wrap gap-2 text-xs">
-        <button
-          type="button"
-          onClick={() => setTab("poe")}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-            tab === "poe"
-              ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm"
-              : "border border-line bg-surface text-muted hover:text-ink"
-          }`}
-        >
-          <Sparkles className="h-3.5 w-3.5" /> 1. Predict → Observe → Explain (Interactive)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("plan")}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-            tab === "plan"
-              ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm"
-              : "border border-line bg-surface text-muted hover:text-ink"
-          }`}
-        >
-          <Clock className="h-3.5 w-3.5" /> 2. In-Class Activity &amp; 2-Hr Flow
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("prep")}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-            tab === "prep"
-              ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm"
-              : "border border-line bg-surface text-muted hover:text-ink"
-          }`}
-        >
-          <BookOpen className="h-3.5 w-3.5" /> 3. Exam Qs, Homework &amp; Free Links
-        </button>
       </div>
 
       {stepMsg && (
@@ -240,296 +200,157 @@ export function PoeActivityStudio({
         </div>
       )}
 
-      {/* TAB 1: PREDICT -> OBSERVE -> EXPLAIN WITH PAUSES */}
-      {tab === "poe" && (
-        <div className="space-y-5">
-          {/* Progress Rail */}
-          <div className="grid grid-cols-3 gap-2 text-xs">
-            <div className={`rounded-lg border p-2.5 ${hasPredicted ? "border-emerald-500/40 bg-emerald-500/10" : "border-indigo-500/40 bg-indigo-500/10"}`}>
-              <p className="font-bold text-ink">⏸ Step 1: PREDICT</p>
-              <p className="text-[11px] text-muted">{hasPredicted ? "Locked & recorded ✓" : "Think first before reveal"}</p>
-            </div>
-            <div className={`rounded-lg border p-2.5 ${hasObserved ? "border-emerald-500/40 bg-emerald-500/10" : hasPredicted ? "border-indigo-500/40 bg-indigo-500/10" : "border-line bg-bg opacity-70"}`}>
-              <p className="font-bold text-ink">{hasPredicted ? "🔬" : "🔒"} Step 2: OBSERVE</p>
-              <p className="text-[11px] text-muted">{hasObserved ? "Observation recorded ✓" : hasPredicted ? "Run experiment & record" : "Unlocks after Step 1"}</p>
-            </div>
-            <div className={`rounded-lg border p-2.5 ${hasExplained ? "border-emerald-500/40 bg-emerald-500/10" : hasObserved ? "border-indigo-500/40 bg-indigo-500/10" : "border-line bg-bg opacity-70"}`}>
-              <p className="font-bold text-ink">{hasObserved ? "💡" : "🔒"} Step 3: EXPLAIN</p>
-              <p className="text-[11px] text-muted">{hasExplained ? "Explanation recorded ✓" : hasObserved ? "Read concept & summarize" : "Unlocks after Step 2"}</p>
-            </div>
+      {/* Progress Rail */}
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className={`rounded-lg border p-2.5 ${hasPredicted ? "border-emerald-500/40 bg-emerald-500/10" : "border-indigo-500/40 bg-indigo-500/10"}`}>
+          <p className="font-bold text-ink">⏸ 1. PREDICT</p>
+          <p className="text-[11px] text-muted">{hasPredicted ? "Hypothesis locked ✓" : "Pick hypothesis + pause"}</p>
+        </div>
+        <div className={`rounded-lg border p-2.5 ${hasObserved ? "border-emerald-500/40 bg-emerald-500/10" : hasPredicted ? "border-indigo-500/40 bg-indigo-500/10" : "border-line bg-bg opacity-80"}`}>
+          <p className="font-bold text-ink">{hasPredicted ? "🎮" : "🔒"} 2. RUN &amp; OBSERVE</p>
+          <p className="text-[11px] text-muted">{hasObserved ? "Observed in simulator ✓" : "Perform visual activity"}</p>
+        </div>
+        <div className={`rounded-lg border p-2.5 ${hasExplained ? "border-emerald-500/40 bg-emerald-500/10" : hasObserved ? "border-indigo-500/40 bg-indigo-500/10" : "border-line bg-bg opacity-80"}`}>
+          <p className="font-bold text-ink">{hasObserved ? "💡" : "🔒"} 3. EXPLAIN</p>
+          <p className="text-[11px] text-muted">{hasExplained ? "Core rule saved ✓" : "Capture key takeaway"}</p>
+        </div>
+      </div>
+
+      {/* STEP 1: COMPACT PREDICT */}
+      <div className="rounded-xl border border-indigo-500/30 bg-surface p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+            <PauseCircle className="h-3.5 w-3.5" /> STEP 1 · PREDICT (Pause Before Testing!)
+          </span>
+          <button
+            type="button"
+            onClick={() => setPauseLeft(plan.poe.pauseSeconds)}
+            className="btn-ghost !py-1 !px-2.5 text-xs"
+          >
+            <Clock className="h-3.5 w-3.5" />
+            {pauseLeft === null
+              ? `Start ${plan.poe.pauseSeconds}s Pause`
+              : pauseLeft > 0
+                ? `Thinking Pause: ${pauseLeft}s...`
+                : "Pause Complete!"}
+          </button>
+        </div>
+
+        <p className="text-sm font-semibold text-ink">{plan.poe.predictQuestion}</p>
+
+        <div className="grid gap-1.5 sm:grid-cols-3">
+          {plan.poe.predictOptions.map((opt, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setPredictionText(opt)}
+              className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                predictionText === opt
+                  ? "border-indigo-600 bg-indigo-500/10 font-semibold text-ink"
+                  : "border-line bg-bg text-muted hover:border-indigo-400 hover:text-ink"
+              }`}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            value={predictionText}
+            onChange={(e) => setPredictionText(e.target.value)}
+            placeholder="Or write your quick prediction before testing in the visual lab..."
+            className="input flex-1 text-xs"
+          />
+          <button
+            type="button"
+            disabled={pending || predictionText.trim().length < 2}
+            onClick={() => submitStep("PREDICT", predictionText)}
+            className="btn shrink-0 text-xs"
+          >
+            {pending ? "Saving..." : hasPredicted ? "Update Prediction ✓" : "Lock Prediction & Start Lab →"}
+          </button>
+        </div>
+      </div>
+
+      {/* STEP 2: VISUAL INTERACTIVE ACTIVITY ARENA + OBSERVATION */}
+      <div className="rounded-xl border border-emerald-500/30 bg-surface p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            <Eye className="h-3.5 w-3.5" /> STEP 2 · PERFORM ACTIVITY &amp; OBSERVE
+          </span>
+          <span className="text-xs font-semibold text-muted">{plan.poe.observeTitle}</span>
+        </div>
+
+        {/* Visual Interactive Simulator for This Session */}
+        <InteractiveArenaRouter
+          sessionNumber={plan.sessionNumber}
+          unlockedObserve={hasPredicted}
+        />
+
+        {!hasPredicted ? (
+          <div className="rounded-lg border border-dashed border-amber-400/50 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+            <Lock className="mr-1.5 inline h-3.5 w-3.5" />
+            Preview the interactive simulator above, then lock your quick hypothesis in <strong>Step 1</strong> to unlock official Observation logging!
           </div>
-
-          {/* STEP 1: PREDICT */}
-          <div className="rounded-xl border border-indigo-500/30 bg-surface p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                <PauseCircle className="h-3.5 w-3.5" /> STEP 1 · PREDICT (Pause Before Looking!)
-              </span>
-              <button
-                type="button"
-                onClick={() => setPauseLeft(plan.poe.pauseSeconds)}
-                className="btn-ghost !py-1 !px-2.5 text-xs"
-              >
-                <Clock className="h-3.5 w-3.5" />
-                {pauseLeft === null
-                  ? `Start ${plan.poe.pauseSeconds}s Think Pause`
-                  : pauseLeft > 0
-                    ? `Thinking Pause: ${pauseLeft}s...`
-                    : "Pause Complete — Write Prediction!"}
-              </button>
-            </div>
-
-            <p className="text-sm font-semibold text-ink">{plan.poe.predictQuestion}</p>
-
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                Tap a quick hypothesis (or write your own below):
-              </p>
-              <div className="grid gap-2">
-                {plan.poe.predictOptions.map((opt, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setPredictionText(opt)}
-                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
-                      predictionText === opt
-                        ? "border-indigo-600 bg-indigo-500/10 font-semibold text-ink"
-                        : "border-line bg-bg text-muted hover:border-indigo-400 hover:text-ink"
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <textarea
-              rows={2}
-              value={predictionText}
-              onChange={(e) => setPredictionText(e.target.value)}
-              placeholder="Write or refine your prediction & reason before unlocking the experiment..."
-              className="input text-xs"
+        ) : (
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+            <input
+              value={observationText}
+              onChange={(e) => setObservationText(e.target.value)}
+              placeholder="What did you observe in the simulator above? Did it match your prediction?"
+              className="input flex-1 text-xs"
             />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-muted">
-                {hasPredicted ? `Saved prediction (${new Date(log!.predictedAt!).toLocaleTimeString()})` : "Your prediction stays recorded as learning evidence."}
-              </span>
+            <button
+              type="button"
+              disabled={pending || observationText.trim().length < 2}
+              onClick={() => submitStep("OBSERVE", observationText)}
+              className="btn shrink-0 text-xs"
+            >
+              {pending ? "Saving..." : hasObserved ? "Update Observation ✓" : "Record Observation & Unlock Explain →"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* STEP 3: CONCISE EXPLAIN & KEY SE RULE */}
+      <div className="rounded-xl border border-violet-500/30 bg-surface p-4 sm:p-5 space-y-3">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
+          {hasObserved ? <Lightbulb className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+          STEP 3 · EXPLAIN (Key Engineering Takeaway)
+        </span>
+
+        {!hasObserved ? (
+          <div className="rounded-lg border border-dashed border-line bg-bg p-4 text-center text-xs text-muted">
+            Record what happened in <strong>Step 2</strong> above to reveal the engineering principle!
+          </div>
+        ) : (
+          <>
+            <div className="rounded-lg border border-violet-500/25 bg-violet-500/5 p-3.5 space-y-2 text-xs">
+              <p className="text-sm text-ink leading-relaxed">{plan.poe.explainSummary}</p>
+              <p className="rounded-md bg-surface px-3 py-2 font-semibold text-violet-700 dark:text-violet-300 border border-violet-500/20">
+                {plan.poe.explainRule}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                value={explanationText}
+                onChange={(e) => setExplanationText(e.target.value)}
+                placeholder="In 1 line: explain WHY this happens in real software engineering..."
+                className="input flex-1 text-xs"
+              />
               <button
                 type="button"
-                disabled={pending || predictionText.trim().length < 2}
-                onClick={() => submitStep("PREDICT", predictionText)}
-                className="btn text-xs"
+                disabled={pending || explanationText.trim().length < 2}
+                onClick={() => submitStep("EXPLAIN", explanationText)}
+                className="btn shrink-0 text-xs"
               >
-                {pending ? "Saving..." : hasPredicted ? "Update Prediction ✓" : "Lock Prediction & Unlock Observation →"}
+                {pending ? "Saving..." : hasExplained ? "Update Explanation ✓" : "Save Explanation ✓"}
               </button>
             </div>
-          </div>
-
-          {/* STEP 2: OBSERVE */}
-          <div className="rounded-xl border border-emerald-500/30 bg-surface p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                {hasPredicted ? <Eye className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                STEP 2 · OBSERVE (Experiment &amp; Case Trace)
-              </span>
-              {hasPredicted && revealedObsCount < plan.poe.observePoints.length && (
-                <button
-                  type="button"
-                  onClick={() => setRevealedObsCount((c) => Math.min(plan.poe.observePoints.length, c + 1))}
-                  className="btn-ghost !py-1 !px-2.5 text-xs text-emerald-700 dark:text-emerald-300"
-                >
-                  <Play className="h-3 w-3" /> Reveal Next Observation ({revealedObsCount}/{plan.poe.observePoints.length})
-                </button>
-              )}
-            </div>
-
-            {!hasPredicted ? (
-              <div className="rounded-lg border border-dashed border-line bg-bg p-5 text-center text-xs text-muted">
-                <Lock className="mx-auto mb-1.5 h-5 w-5 opacity-60" />
-                Complete <strong>Step 1 (Predict)</strong> above first so we don&apos;t spoil the observation!
-              </div>
-            ) : (
-              <>
-                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3.5 space-y-2">
-                  <p className="font-semibold text-sm text-ink">{plan.poe.observeTitle}</p>
-                  <p className="text-xs text-muted">{plan.poe.observeExperiment}</p>
-                  <ul className="space-y-1.5 pt-1 text-xs">
-                    {plan.poe.observePoints.slice(0, revealedObsCount).map((pt, i) => (
-                      <li key={i} className="rounded border border-line bg-surface px-3 py-2 text-ink">
-                        <strong className="text-emerald-600 dark:text-emerald-400">Observation {i + 1}:</strong> {pt}
-                      </li>
-                    ))}
-                  </ul>
-                  {revealedObsCount < plan.poe.observePoints.length && (
-                    <button
-                      type="button"
-                      onClick={() => setRevealedObsCount(plan.poe.observePoints.length)}
-                      className="text-xs font-semibold text-brand hover:underline"
-                    >
-                      Show all {plan.poe.observePoints.length} observations →
-                    </button>
-                  )}
-                </div>
-
-                <textarea
-                  rows={2}
-                  value={observationText}
-                  onChange={(e) => setObservationText(e.target.value)}
-                  placeholder="Record what you observed: Did it match your prediction? What surprised you?"
-                  className="input text-xs"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-muted">
-                    {hasObserved ? `Observation saved (${new Date(log!.observedAt!).toLocaleTimeString()})` : "Compare your prediction against the experiment."}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={pending || observationText.trim().length < 2}
-                    onClick={() => submitStep("OBSERVE", observationText)}
-                    className="btn text-xs"
-                  >
-                    {pending ? "Saving..." : hasObserved ? "Update Observation ✓" : "Save Observation & Unlock Explanation →"}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* STEP 3: EXPLAIN */}
-          <div className="rounded-xl border border-violet-500/30 bg-surface p-5 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
-              {hasObserved ? <Lightbulb className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-              STEP 3 · EXPLAIN (SE Concept &amp; Own-Words Synthesis)
-            </span>
-
-            {!hasObserved ? (
-              <div className="rounded-lg border border-dashed border-line bg-bg p-5 text-center text-xs text-muted">
-                <Lock className="mx-auto mb-1.5 h-5 w-5 opacity-60" />
-                Record your observation in <strong>Step 2</strong> above to unlock the full explanation &amp; key SE rule!
-              </div>
-            ) : (
-              <>
-                <div className="rounded-lg border border-violet-500/25 bg-violet-500/5 p-3.5 space-y-2 text-xs">
-                  <p className="text-sm text-ink leading-relaxed">{plan.poe.explainSummary}</p>
-                  <p className="rounded-md bg-surface px-3 py-2 font-semibold text-violet-700 dark:text-violet-300 border border-violet-500/20">
-                    {plan.poe.explainRule}
-                  </p>
-                </div>
-
-                <textarea
-                  rows={2}
-                  value={explanationText}
-                  onChange={(e) => setExplanationText(e.target.value)}
-                  placeholder="In your own words: explain WHY this happens in real software projects..."
-                  className="input text-xs"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-muted">
-                    {hasExplained ? `Explanation saved (${new Date(log!.explainedAt!).toLocaleTimeString()})` : "Writing it in your own words locks in retention."}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={pending || explanationText.trim().length < 2}
-                    onClick={() => submitStep("EXPLAIN", explanationText)}
-                    className="btn text-xs"
-                  >
-                    {pending ? "Saving..." : hasExplained ? "Update My Explanation ✓" : "Save Explanation →"}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: IN-CLASS ACTIVITY & 2-HOUR FLOW */}
-      {tab === "plan" && (
-        <div className="space-y-4 text-xs">
-          <div className="rounded-xl border border-line bg-surface p-4 space-y-2">
-            <h3 className="text-sm font-bold text-ink">How This Session Activity Works ({plan.activityName})</h3>
-            <p className="text-sm text-muted">{plan.activityDescription}</p>
-            <div className="grid gap-3 pt-2 md:grid-cols-3">
-              <div className="rounded-lg bg-bg p-3">
-                <p className="font-semibold text-indigo-600 dark:text-indigo-400">Your Role (Student)</p>
-                <p className="mt-1 text-muted">{plan.whatStudentsDo}</p>
-              </div>
-              <div className="rounded-lg bg-bg p-3">
-                <p className="font-semibold text-emerald-600 dark:text-emerald-400">Skills Developed</p>
-                <p className="mt-1 text-muted">{plan.skills}</p>
-              </div>
-              <div className="rounded-lg bg-bg p-3">
-                <p className="font-semibold text-amber-600 dark:text-amber-400">Booster &amp; Output</p>
-                <p className="mt-1 text-muted"><strong>Booster:</strong> {plan.booster}</p>
-                <p className="mt-1 text-muted"><strong>Deliverable:</strong> {plan.studentOutput}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface p-4 space-y-2">
-              <span className="rounded bg-indigo-500/15 px-2 py-0.5 font-semibold text-indigo-700 dark:text-indigo-300">
-                Hour 1 (0–60 Min) · Hook, Concept &amp; Guided Practice
-              </span>
-              <pre className="whitespace-pre-wrap font-sans text-xs text-ink leading-relaxed">{plan.hour1}</pre>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-4 space-y-2">
-              <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                Hour 2 (60–120 Min) · Hands-On, Sharing &amp; Exit Ticket
-              </span>
-              <pre className="whitespace-pre-wrap font-sans text-xs text-ink leading-relaxed">{plan.hour2}</pre>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: EXAM QUESTIONS, CREATIVE HOMEWORK & FREE REFERENCE LINKS */}
-      {tab === "prep" && (
-        <div className="space-y-4 text-xs">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface p-4 space-y-1.5">
-              <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
-                <HelpCircle className="h-3.5 w-3.5" /> Expected Real-Life Exam Question
-              </span>
-              <p className="text-sm text-ink">{plan.expectedQuestion}</p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-4 space-y-1.5">
-              <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
-                <Sparkles className="h-3.5 w-3.5" /> Open-Book / Creativity Challenge
-              </span>
-              <p className="text-sm text-ink">{plan.openBookQuestion}</p>
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface p-4 space-y-1.5">
-              <p className="font-semibold text-indigo-600 dark:text-indigo-400">Creative Homework</p>
-              <p className="text-muted text-sm">{plan.creativeHomework}</p>
-              <p className="pt-2 font-semibold text-emerald-600 dark:text-emerald-400">30-Min Home Practice</p>
-              <p className="text-muted text-sm">{plan.homePracticeTask}</p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-4 space-y-2">
-              <p className="font-semibold text-ink">Free Self-Learning Resources</p>
-              <ul className="space-y-1.5">
-                {plan.freeLinks.map((lnk) => (
-                  <li key={lnk.url}>
-                    <a
-                      href={lnk.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-brand font-medium hover:underline"
-                    >
-                      <Link2 className="h-3.5 w-3.5 shrink-0" /> {lnk.label} ↗
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-2 rounded bg-bg p-2.5 text-muted">
-                <strong>Exit-Ticket Quick Check:</strong> {plan.exitTicketQuestion}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
 
       {/* STUDENT ACTIVITY FEEDBACK & VERIFIABLE EVIDENCE SECTION */}
       {!compact && (
@@ -537,10 +358,10 @@ export function PoeActivityStudio({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-ink">
-                Activity Feedback &amp; Participation Evidence (Saved to Your Student Account)
+                Activity Feedback &amp; Participation Evidence
               </h3>
               <p className="text-xs text-muted">
-                Submit your confidence check, activity rating, key takeaway, and deliverable link as proof for faculty review.
+                Saved directly to your account as proof that you completed this interactive lab.
               </p>
             </div>
             {log?.facultyRemark && (
@@ -552,7 +373,7 @@ export function PoeActivityStudio({
 
           <ActionForm
             action={saveActivityEvidence}
-            successMessage="Activity feedback & evidence recorded! Faculty can view this on the Activity Evidence log."
+            successMessage="Activity feedback & evidence recorded! Faculty can inspect this on the Activity Evidence log."
             className="grid gap-3 md:grid-cols-2 text-xs"
           >
             <input type="hidden" name="sessionId" value={sessionId} />
@@ -560,7 +381,7 @@ export function PoeActivityStudio({
             <input type="hidden" name="confidence" value={confidence} />
 
             <div className="space-y-1.5">
-              <span className="font-semibold text-muted block">How confident do you feel now?</span>
+              <span className="font-semibold text-muted block">Confidence After Doing This Lab</span>
               <div className="flex flex-wrap gap-1.5">
                 {CONFIDENCE_OPTS.map((c) => (
                   <button
@@ -580,7 +401,7 @@ export function PoeActivityStudio({
             </div>
 
             <div className="space-y-1.5">
-              <span className="font-semibold text-muted block">Rate Today&apos;s Activity (1–5 Stars)</span>
+              <span className="font-semibold text-muted block">Rate This Interactive Lab (1–5 Stars)</span>
               <div className="flex items-center gap-1.5">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
@@ -600,35 +421,35 @@ export function PoeActivityStudio({
             </div>
 
             <label className="block space-y-1">
-              <span className="font-semibold text-muted">Key Takeaway / What You Learned or Built *</span>
+              <span className="font-semibold text-muted">Key Takeaway / What You Did *</span>
               <textarea
                 name="feedbackText"
                 rows={2}
                 required
                 minLength={2}
                 defaultValue={log?.feedbackText ?? ""}
-                placeholder="Write 1–2 sentences on what you built/learned during this session activity..."
+                placeholder="Write 1 sentence on what you observed or fixed in this lab..."
                 className="input text-xs"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="font-semibold text-muted">Muddiest Point / Still Unclear? (optional)</span>
+              <span className="font-semibold text-muted">Muddiest Point (optional)</span>
               <textarea
                 name="muddiestPoint"
                 rows={2}
                 defaultValue={log?.muddiestPoint ?? ""}
-                placeholder="Any concept you want faculty to clarify at the start of next session..."
+                placeholder="Anything still unclear for faculty review..."
                 className="input text-xs"
               />
             </label>
 
             <label className="block space-y-1 md:col-span-2">
-              <span className="font-semibold text-muted">Deliverable / Evidence Link (GitHub / Draw.io / Canva / Docs / PDF — optional)</span>
+              <span className="font-semibold text-muted">Deliverable / Proof Link (optional)</span>
               <input
                 name="evidenceUrl"
                 defaultValue={log?.evidenceUrl ?? ""}
-                placeholder="https://... (paste link to your activity output or GitHub commit)"
+                placeholder="https://... (GitHub commit, Draw.io, Canva, PDF)"
                 className="input text-xs"
               />
             </label>
@@ -636,15 +457,82 @@ export function PoeActivityStudio({
             <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
               <label className="flex items-center gap-2 font-semibold text-ink cursor-pointer">
                 <input type="checkbox" name="activityDone" defaultChecked={log?.activityDone ?? true} />
-                I completed this session activity &amp; Predict-Observe-Explain flow
+                I completed this interactive simulator &amp; POE flow
               </label>
               <button type="submit" className="btn text-xs">
-                {isVerifiedEvidence ? "Update Activity Feedback & Evidence" : "Submit Activity Feedback & Evidence"}
+                {isVerifiedEvidence ? "Update Feedback & Evidence" : "Submit Activity Feedback & Evidence"}
               </button>
             </div>
           </ActionForm>
         </div>
       )}
+
+      {/* COLLAPSIBLE SESSION REFERENCE, EXAM PREP & FREE LINKS */}
+      <details className="group rounded-xl border border-line bg-surface p-4 text-xs">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink">
+          <span className="inline-flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-indigo-600" />
+            Session Reference, 2-Hour Plan, Exam Questions &amp; Free Links
+          </span>
+          <ChevronDown className="h-4 w-4 text-muted transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-4 space-y-4 border-t border-line pt-4">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-lg bg-bg p-3">
+              <p className="font-semibold text-indigo-600 dark:text-indigo-400">Your Role</p>
+              <p className="mt-1 text-muted">{plan.whatStudentsDo}</p>
+            </div>
+            <div className="rounded-lg bg-bg p-3">
+              <p className="font-semibold text-emerald-600 dark:text-emerald-400">Skills</p>
+              <p className="mt-1 text-muted">{plan.skills}</p>
+            </div>
+            <div className="rounded-lg bg-bg p-3">
+              <p className="font-semibold text-amber-600 dark:text-amber-400">Output</p>
+              <p className="mt-1 text-muted">{plan.studentOutput}</p>
+            </div>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-line p-3 space-y-1">
+              <span className="font-semibold text-indigo-700 dark:text-indigo-300">Hour 1 (0–60 Min)</span>
+              <pre className="whitespace-pre-wrap font-sans text-xs text-muted leading-relaxed">{plan.hour1}</pre>
+            </div>
+            <div className="rounded-lg border border-line p-3 space-y-1">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-300">Hour 2 (60–120 Min)</span>
+              <pre className="whitespace-pre-wrap font-sans text-xs text-muted leading-relaxed">{plan.hour2}</pre>
+            </div>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-line p-3 space-y-1.5">
+              <div className="inline-flex items-center gap-1 font-semibold text-rose-600">
+                <HelpCircle className="h-3.5 w-3.5" /> Exam Question
+              </div>
+              <p className="text-ink">{plan.expectedQuestion}</p>
+              <div className="pt-2 inline-flex items-center gap-1 font-semibold text-amber-600">
+                <Sparkles className="h-3.5 w-3.5" /> Open-Book Challenge
+              </div>
+              <p className="text-muted">{plan.openBookQuestion}</p>
+            </div>
+            <div className="rounded-lg border border-line p-3 space-y-2">
+              <p className="font-semibold text-ink">Free Study Links &amp; Homework</p>
+              <p className="text-muted">{plan.creativeHomework}</p>
+              <ul className="space-y-1 pt-1">
+                {plan.freeLinks.map((lnk) => (
+                  <li key={lnk.url}>
+                    <a
+                      href={lnk.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-brand font-medium hover:underline"
+                    >
+                      <Link2 className="h-3.5 w-3.5 shrink-0" /> {lnk.label} ↗
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </details>
     </section>
   );
 }
