@@ -63,6 +63,17 @@ export default async function StudentDashboard() {
         </Link>
       </div>
 
+      {/* Highlight Banner for Interactive POE Activities */}
+      <section className="rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-600/10 via-violet-500/10 to-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="text-sm font-bold text-ink">Interactive Session Activities · Predict → Observe → Explain (POE)</p>
+          <p className="text-xs text-muted">Complete guided pause-and-predict experiments for every session and submit your feedback as participation evidence.</p>
+        </div>
+        <Link href="/student/activities" prefetch={false} className="btn text-xs">
+          Launch Interactive Activities →
+        </Link>
+      </section>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat tone="indigo" label="Sessions Explored" value={`${completedSessionsCount} / ${totalSessions}`} />
         <Stat tone="emerald" label="Practicals Completed" value={`${submittedPracticals} / ${totalPracticals}`} />

@@ -11,6 +11,7 @@ function revalidateStudent() {
     "/student",
     "/student/materials",
     "/student/sessions",
+    "/student/activities",
     "/student/practicals",
     "/student/alas",
     "/student/videos",
@@ -22,6 +23,7 @@ function revalidateStudent() {
     "/student/notifications",
     "/student/live",
     "/faculty",
+    "/faculty/activities",
     "/faculty/practicals",
     "/faculty/alas",
     "/faculty/doubts",
@@ -337,4 +339,104 @@ export async function markAllNotificationsRead() {
   const user = await requireRole("STUDENT");
   await prisma.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
   revalidateStudent();
+}
+
+export async function savePoeStep(input: {
+  sessionId: string;
+  step: "PREDICT" | "OBSERVE" | "EXPLAIN";
+  value: string;
+}) {
+  const user = await requireRole("STUDENT");
+  const parsed = z
+    .object({
+      sessionId: z.string().min(1),
+      step: z.enum(["PREDICT", "OBSERVE", "EXPLAIN"]),
+      value: z.string().trim().min(2, "Please write at least a brief response before continuing.").max(4000),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please complete this step before proceeding." };
+  }
+  const d = parsed.data;
+  const now = new Date();
+
+  const patch =
+    d.step === "PREDICT"
+      ? { prediction: d.value, predictedAt: now }
+      : d.step === "OBSERVE"
+        ? { observation: d.value, observedAt: now }
+        : { explanation: d.value, explainedAt: now };
+
+  const log = await prisma.sessionActivityLog.upsert({
+    where: { studentId_sessionId: { studentId: user.id, sessionId: d.sessionId } },
+    update: patch,
+    create: { studentId: user.id, sessionId: d.sessionId, ...patch },
+  });
+
+  if (d.step === "EXPLAIN") {
+    await prisma.studentProgress.upsert({
+      where: { studentId_sessionId_itemKey: { studentId: user.id, sessionId: d.sessionId, itemKey: "activity:poe" } },
+      update: {},
+      create: { studentId: user.id, sessionId: d.sessionId, itemKey: "activity:poe", kind: "ACTIVITY" },
+    });
+  }
+
+  revalidateStudent();
+  return { ok: true, log };
+}
+
+export async function saveActivityEvidence(form: FormData) {
+  const user = await requireRole("STUDENT");
+  const parsed = z
+    .object({
+      sessionId: z.string().min(1),
+      activityDone: z.string().optional(),
+      confidence: z.string().trim().max(40).optional(),
+      feedbackRating: z.coerce.number().int().min(1).max(5).optional(),
+      evidenceUrl: z.string().trim().max(500).optional(),
+      muddiestPoint: z.string().trim().max(2000).optional(),
+      feedbackText: z.string().trim().min(2, "Please enter a brief reflection or takeaway.").max(4000),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your activity feedback fields." };
+  }
+  const d = parsed.data;
+  const done = d.activityDone === "on" || d.activityDone === "true";
+  const now = new Date();
+
+  await prisma.sessionActivityLog.upsert({
+    where: { studentId_sessionId: { studentId: user.id, sessionId: d.sessionId } },
+    update: {
+      activityDone: done,
+      confidence: d.confidence || null,
+      feedbackRating: d.feedbackRating ?? null,
+      evidenceUrl: d.evidenceUrl || null,
+      muddiestPoint: d.muddiestPoint || null,
+      feedbackText: d.feedbackText,
+      submittedAt: now,
+    },
+    create: {
+      studentId: user.id,
+      sessionId: d.sessionId,
+      activityDone: done,
+      confidence: d.confidence || null,
+      feedbackRating: d.feedbackRating ?? null,
+      evidenceUrl: d.evidenceUrl || null,
+      muddiestPoint: d.muddiestPoint || null,
+      feedbackText: d.feedbackText,
+      submittedAt: now,
+    },
+  });
+
+  if (done) {
+    await prisma.studentProgress.upsert({
+      where: { studentId_sessionId_itemKey: { studentId: user.id, sessionId: d.sessionId, itemKey: "activity:done" } },
+      update: {},
+      create: { studentId: user.id, sessionId: d.sessionId, itemKey: "activity:done", kind: "ACTIVITY" },
+    });
+  }
+
+  revalidateStudent();
+  return { ok: true, message: "Activity feedback & evidence saved to your account!" };
 }

@@ -5,6 +5,7 @@ export const facultyNav: NavItem[] = [
   { href: "/faculty/course-information", label: "Course Information", icon: "Info" },
   { href: "/faculty/course-file/showcase", label: "Course Showcase (A–Z)", icon: "BookOpen" },
   { href: "/faculty/course-file", label: "Course File (Manage)", icon: "FolderLock" },
+  { href: "/faculty/activities", label: "PLM Activities & Evidence", icon: "Sparkles" },
   { href: "/faculty/micro-session-plans", label: "Micro Session Plans", icon: "CalendarCheck" },
   { href: "/faculty/syllabus", label: "Syllabus", icon: "ListTree" },
   { href: "/faculty/units-sessions", label: "Units & Sessions", icon: "Layers" },

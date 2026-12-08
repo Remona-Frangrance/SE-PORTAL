@@ -10,6 +10,7 @@ import type { PublishState } from "@prisma/client";
 function revalidateAll() {
   for (const p of [
     "/faculty",
+    "/faculty/activities",
     "/faculty/course-information",
     "/faculty/course-file",
     "/faculty/course-file/showcase",
@@ -850,4 +851,31 @@ export async function resetUserPassword(form: FormData) {
   await prisma.user.update({ where: { id: d.userId }, data: { passwordHash } });
   revalidateAll();
   return { ok: true, message: "Password updated successfully!" };
+}
+
+export async function reviewActivityEvidence(form: FormData) {
+  await requireRole("FACULTY");
+  const parsed = z
+    .object({
+      logId: z.string().min(1),
+      facultyRemark: z.string().trim().min(2, "Please write a brief faculty remark.").max(2000),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check remark." };
+  const d = parsed.data;
+  const updated = await prisma.sessionActivityLog.update({
+    where: { id: d.logId },
+    data: { facultyRemark: d.facultyRemark, reviewedAt: new Date() },
+    include: { session: { select: { number: true, title: true } } },
+  });
+  await prisma.notification.create({
+    data: {
+      userId: updated.studentId,
+      title: `Activity Evidence Reviewed (Session ${updated.session.number})`,
+      body: d.facultyRemark,
+      link: `/student/sessions/${updated.sessionId}`,
+    },
+  });
+  revalidateAll();
+  return { ok: true, message: "Evidence remark saved & student notified!" };
 }

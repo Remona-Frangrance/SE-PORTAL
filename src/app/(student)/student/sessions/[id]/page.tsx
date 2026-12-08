@@ -6,7 +6,9 @@ import { isVisibleToStudent, visibleWhere, publishedOnlyWhere } from "@/lib/quer
 import { PageTitle } from "@/components/ui";
 import { ProgressToggle, StudentNoteEditor } from "@/components/student-session-widgets";
 import { StudentQuizPlayer } from "@/components/student-quiz-player";
+import { PoeActivityStudio } from "@/components/poe-activity-studio";
 import { ActionForm } from "@/components/action-form";
+import { getPlmSession } from "@/lib/plm-activities";
 import { submitDoubt } from "@/actions/student";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +43,7 @@ export default async function StudentSessionLearningPage({ params }: { params: {
     notFound();
   }
 
-  const [allVisibleSessions, progressList, note, practicalSubs, sessionDoubts] = await Promise.all([
+  const [allVisibleSessions, progressList, note, practicalSubs, sessionDoubts, activityLog] = await Promise.all([
     prisma.session.findMany({ where: { ...vis, unit: vis }, orderBy: { number: "asc" }, select: { id: true, number: true, title: true } }),
     prisma.studentProgress.findMany({ where: { studentId: user.id, sessionId: session.id } }),
     prisma.studentNote.findUnique({ where: { studentId_sessionId: { studentId: user.id, sessionId: session.id } } }),
@@ -51,7 +53,11 @@ export default async function StudentSessionLearningPage({ params }: { params: {
       orderBy: { createdAt: "desc" },
       include: { replies: { include: { author: { select: { name: true, role: true } } }, orderBy: { createdAt: "asc" } } },
     }),
+    prisma.sessionActivityLog.findUnique({
+      where: { studentId_sessionId: { studentId: user.id, sessionId: session.id } },
+    }),
   ]);
+  const plmPlan = getPlmSession(session.number);
 
   const idx = allVisibleSessions.findIndex((x) => x.id === session.id);
   const prev = idx > 0 ? allVisibleSessions[idx - 1] : null;
@@ -77,6 +83,36 @@ export default async function StudentSessionLearningPage({ params }: { params: {
         title={`Session ${session.number}: ${session.title}`}
         sub={`Unit ${session.unit.number}: ${session.unit.title}`}
       />
+
+      {/* Interactive Predict -> Observe -> Explain Activity & Feedback */}
+      {plmPlan && (
+        <PoeActivityStudio
+          sessionId={session.id}
+          plan={plmPlan}
+          initialLog={
+            activityLog
+              ? {
+                  id: activityLog.id,
+                  prediction: activityLog.prediction,
+                  predictedAt: activityLog.predictedAt?.toISOString() ?? null,
+                  observation: activityLog.observation,
+                  observedAt: activityLog.observedAt?.toISOString() ?? null,
+                  explanation: activityLog.explanation,
+                  explainedAt: activityLog.explainedAt?.toISOString() ?? null,
+                  activityDone: activityLog.activityDone,
+                  evidenceUrl: activityLog.evidenceUrl,
+                  feedbackRating: activityLog.feedbackRating,
+                  confidence: activityLog.confidence,
+                  muddiestPoint: activityLog.muddiestPoint,
+                  feedbackText: activityLog.feedbackText,
+                  facultyRemark: activityLog.facultyRemark,
+                  reviewedAt: activityLog.reviewedAt?.toISOString() ?? null,
+                  submittedAt: activityLog.submittedAt?.toISOString() ?? null,
+                }
+              : null
+          }
+        />
+      )}
 
       {/* Overview & Learning Objectives */}
       <div className="grid gap-5 lg:grid-cols-2">

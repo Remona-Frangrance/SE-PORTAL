@@ -137,6 +137,7 @@ model User {
   feedbackGiven    Feedback[]      @relation("FeedbackAuthor")
   videoStates      VideoState[]
   notes            StudentNote[]
+  activityLogs     SessionActivityLog[]
   @@index([role])
 }
 
@@ -237,6 +238,7 @@ model Session {
   progress    StudentProgress[]
   notes       StudentNote[]
   milestones  MilestoneTemplate[]
+  activityLogs SessionActivityLog[]
   @@unique([unitId, number])
   @@index([number])
 }
@@ -697,4 +699,30 @@ model Notification {
   createdAt DateTime @default(now())
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, readAt])
+}
+
+model SessionActivityLog {
+  id            String   @id @default(cuid())
+  studentId     String   @db.Uuid
+  sessionId     String
+  prediction    String?
+  predictedAt   DateTime?
+  observation   String?
+  observedAt    DateTime?
+  explanation   String?
+  explainedAt   DateTime?
+  activityDone  Boolean  @default(false)
+  evidenceUrl   String?
+  feedbackRating Int?
+  confidence    String?
+  muddiestPoint String?
+  feedbackText  String?
+  facultyRemark String?
+  reviewedAt    DateTime?
+  submittedAt   DateTime?
+  updatedAt     DateTime @updatedAt
+  student       User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@unique([studentId, sessionId])
+  @@index([sessionId])
 }

@@ -2,6 +2,7 @@ import { requirePageRole } from "@/lib/auth";
 import { Shell, type NavItem } from "@/components/shell";
 const nav: NavItem[] = [
   { href: "/student", label: "Dashboard", icon: "LayoutDashboard" },
+  { href: "/student/activities", label: "Interactive Activities (POE)", icon: "Sparkles" },
   { href: "/student/materials", label: "Chapter PPTs & Notes", icon: "FileText" },
   { href: "/student/sessions", label: "Sessions", icon: "BookOpen" },
   { href: "/student/practicals", label: "Practicals", icon: "FlaskConical" },
