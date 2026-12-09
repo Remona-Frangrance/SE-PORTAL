@@ -32,6 +32,19 @@ import {
   ScenarioRoleplayEngine,
   SpotTheDefectEngine,
 } from "./EnginesFtoK";
+import {
+  CrisisMuseumArena,
+  LegoBrickRaceGameArena,
+  RequirementAuctionGameArena,
+  RuleDetectiveGameArena,
+  SortingHatGameArena,
+} from "./FlagshipStudios";
+import {
+  BrowserBugBountyStudio,
+  SrsRedPenPaperStudio,
+  VsCodeCleanCodeStudio,
+  WorstUiSplitStudio,
+} from "./EditorialAndIdeStudios";
 
 export interface WorkspaceLogProps {
   id: string;
@@ -220,44 +233,74 @@ export function SessionEngineWorkspace({
         </div>
       )}
 
-      {/* Render ONLY the exact Reusable Engines assigned to this session */}
+      {/* Render Bespoke Flagship Experience when available, else clean Reusable Engines */}
       <div className="space-y-6">
-        {meta.engines.includes("A") && (
-          <PredictCommitRevealEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("B") && (
-          <DragDropMatchEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("H") && (
-          <CalculatorWorksheetEngine
-            sessionNumber={sessionNumber}
-            onUnlockGate={() => setUnlockedGate(true)}
-            onMistake={handleMistake}
-          />
-        )}
-        {meta.engines.includes("I") && (
-          <EscapeRoomEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("D") && (
-          <DiagramBuilderEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("E") && (
-          <AnimatedSimulatorEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("F") && (
-          <ScenarioRoleplayEngine sessionId={sessionId} sessionNumber={sessionNumber} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("G") && (
-          <SpotTheDefectEngine sessionNumber={sessionNumber} unlockedGate={unlockedGate} onMistake={handleMistake} />
-        )}
-        {meta.engines.includes("J") && (
-          <PeerReviewGalleryEngine sessionId={sessionId} sessionNumber={sessionNumber} />
-        )}
-        {meta.engines.includes("K") && (
-          <RealtimeVoteAuctionPokerEngine sessionId={sessionId} sessionNumber={sessionNumber} />
-        )}
-        {meta.engines.includes("C") && (
-          <LiveQuizPollLeaderboardEngine sessionId={sessionId} sessionNumber={sessionNumber} onMistake={handleMistake} />
+        {sessionNumber === 1 ? (
+          <SortingHatGameArena sessionId={sessionId} onMistake={handleMistake} />
+        ) : sessionNumber === 2 ? (
+          <CrisisMuseumArena sessionId={sessionId} onMistake={handleMistake} />
+        ) : sessionNumber === 13 ? (
+          <RuleDetectiveGameArena sessionId={sessionId} onMistake={handleMistake} />
+        ) : sessionNumber === 14 ? (
+          <RequirementAuctionGameArena sessionId={sessionId} onMistake={handleMistake} />
+        ) : sessionNumber === 16 || sessionNumber === 17 ? (
+          <>
+            <SrsRedPenPaperStudio sessionNumber={sessionNumber} onMistake={handleMistake} />
+            {sessionNumber === 17 && (
+              <CalculatorWorksheetEngine sessionNumber={17} onMistake={handleMistake} />
+            )}
+          </>
+        ) : sessionNumber === 19 ? (
+          <>
+            <LegoBrickRaceGameArena sessionId={sessionId} />
+            <AnimatedSimulatorEngine sessionNumber={19} onMistake={handleMistake} />
+          </>
+        ) : sessionNumber === 22 ? (
+          <WorstUiSplitStudio onMistake={handleMistake} />
+        ) : sessionNumber === 29 ? (
+          <VsCodeCleanCodeStudio onMistake={handleMistake} />
+        ) : sessionNumber === 31 ? (
+          <BrowserBugBountyStudio sessionId={sessionId} onMistake={handleMistake} />
+        ) : (
+          <>
+            {meta.engines.includes("A") && (
+              <PredictCommitRevealEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("B") && (
+              <DragDropMatchEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("H") && (
+              <CalculatorWorksheetEngine
+                sessionNumber={sessionNumber}
+                onUnlockGate={() => setUnlockedGate(true)}
+                onMistake={handleMistake}
+              />
+            )}
+            {meta.engines.includes("I") && (
+              <EscapeRoomEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("D") && (
+              <DiagramBuilderEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("E") && (
+              <AnimatedSimulatorEngine sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("F") && (
+              <ScenarioRoleplayEngine sessionId={sessionId} sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("G") && (
+              <SpotTheDefectEngine sessionNumber={sessionNumber} unlockedGate={unlockedGate} onMistake={handleMistake} />
+            )}
+            {meta.engines.includes("J") && (
+              <PeerReviewGalleryEngine sessionId={sessionId} sessionNumber={sessionNumber} />
+            )}
+            {meta.engines.includes("K") && (
+              <RealtimeVoteAuctionPokerEngine sessionId={sessionId} sessionNumber={sessionNumber} />
+            )}
+            {meta.engines.includes("C") && (
+              <LiveQuizPollLeaderboardEngine sessionId={sessionId} sessionNumber={sessionNumber} onMistake={handleMistake} />
+            )}
+          </>
         )}
       </div>
 

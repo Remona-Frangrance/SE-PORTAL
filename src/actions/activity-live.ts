@@ -90,6 +90,40 @@ export async function postSharedEntryAction(input: {
   if (!parsed.success) return { ok: false, error: "Invalid entry fields" };
   const d = parsed.data;
 
+  // For class leaderboards, keep one clean best-score row per student per activity
+  if (d.kind.startsWith("LEADERBOARD_")) {
+    const score = Number(d.payload?.score ?? 0);
+    const existing = await prisma.sharedActivityEntry.findFirst({
+      where: { sessionId: d.sessionId, studentId: user.id, kind: d.kind },
+      orderBy: { votes: "desc" },
+    });
+    if (existing) {
+      if (score >= existing.votes) {
+        const updated = await prisma.sharedActivityEntry.update({
+          where: { id: existing.id },
+          data: { title: d.title ?? existing.title, payload: d.payload as object, votes: score },
+          include: { student: { select: { name: true, rollNo: true } } },
+        });
+        revalidatePath(`/activity/${d.sessionId}`);
+        return { ok: true, entry: updated };
+      }
+      return { ok: true, entry: existing };
+    }
+    const created = await prisma.sharedActivityEntry.create({
+      data: {
+        sessionId: d.sessionId,
+        studentId: user.id,
+        kind: d.kind,
+        title: d.title ?? null,
+        payload: d.payload as object,
+        votes: Math.max(0, Math.round(score)),
+      },
+      include: { student: { select: { name: true, rollNo: true } } },
+    });
+    revalidatePath(`/activity/${d.sessionId}`);
+    return { ok: true, entry: created };
+  }
+
   const created = await prisma.sharedActivityEntry.create({
     data: {
       sessionId: d.sessionId,
