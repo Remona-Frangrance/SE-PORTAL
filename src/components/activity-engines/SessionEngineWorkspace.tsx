@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { PlmSessionPlan } from "@/lib/plm-types";
-import { ENGINE_LABELS, type ActivityMistakeItem, type EngineCode } from "@/lib/engine-types";
+import type { ActivityMistakeItem } from "@/lib/engine-types";
 import { SESSION_ENGINE_REGISTRY } from "@/lib/session-engines-data";
 import { logActivityMistakeAction } from "@/actions/activity-live";
 import { saveActivityEvidence } from "@/actions/student";
@@ -71,7 +71,7 @@ export function SessionEngineWorkspace({
   const meta = SESSION_ENGINE_REGISTRY[sessionNumber] ?? {
     sessionNumber,
     title: plan?.activityName ?? `Session ${sessionNumber} Activity`,
-    engines: ["A"] as EngineCode[],
+    engines: ["A"],
     engineSummary: plan?.learningOutcome ?? "Interactive Software Engineering Activity",
   };
 
@@ -98,25 +98,17 @@ export function SessionEngineWorkspace({
 
   return (
     <div className="space-y-6">
-      {/* Top Engine Context Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            {meta.engines.map((code) => (
-              <span
-                key={code}
-                className={`rounded-full border px-3 py-1 text-xs sm:text-sm font-bold ${ENGINE_LABELS[code].color}`}
-              >
-                {code}. {ENGINE_LABELS[code].name}
-              </span>
-            ))}
-            {meta.physicalCompanion && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs sm:text-sm font-bold text-amber-900">
-                <Hand className="h-4 w-4" /> Physical Class Companion
-              </span>
-            )}
-          </div>
-          <p className="text-base text-slate-600">{meta.engineSummary}</p>
+      {/* Clean Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-base font-bold text-slate-800">
+            Session {sessionNumber} Interactive Workspace
+          </span>
+          {meta.physicalCompanion && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-sm font-bold text-amber-900">
+              <Hand className="h-4 w-4" /> Classroom Companion
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

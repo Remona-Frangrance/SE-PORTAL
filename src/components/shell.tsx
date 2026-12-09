@@ -88,7 +88,7 @@ export function Shell({ nav, userName, roleLabel, children }: { nav: NavItem[]; 
     </nav>
   );
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[256px_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[268px_1fr]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-surface lg:flex">
         <div className="border-b border-line bg-gradient-to-r from-indigo-600/10 via-violet-600/5 to-emerald-500/10 px-6 py-5">
           <div className="flex items-center gap-2.5">

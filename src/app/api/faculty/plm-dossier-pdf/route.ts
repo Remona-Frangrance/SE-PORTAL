@@ -96,7 +96,6 @@ export async function GET(req: Request) {
     for (const sess of sessions) {
       const sLogs = activityLogs.filter((l) => l.sessionId === sess.id);
       const onlineActive = sLogs.filter((l) => l.activityDone || l.submittedAt).length;
-      const attended = sess.sopRecord?.attendedCount ?? onlineActive;
       const actName = getPlmSession(sess.number)?.activityName ?? sess.title;
       const fPhotos = Array.isArray(sess.sopRecord?.facultyPhotos)
         ? (sess.sopRecord!.facultyPhotos as unknown as ActivityPhotoProof[])
@@ -104,7 +103,7 @@ export async function GET(req: Request) {
       for (const raw of fPhotos) {
         if (raw?.dataUrl) {
           allPhotos.push({
-            label: `U${sess.unit.number} S${sess.number} | Attended: ${attended} | Class Photo`,
+            label: `U${sess.unit.number} S${sess.number} | Participated: ${onlineActive} | Class Photo`,
             subLabel: actName,
             sessionNumber: sess.number,
             unitNumber: sess.unit.number,
@@ -139,13 +138,13 @@ export async function GET(req: Request) {
       const sLogs = activityLogs.filter((l) => l.sessionId === s.id);
       const activeCnt = sLogs.filter((l) => l.activityDone || l.submittedAt).length;
       const fPhotoCnt = Array.isArray(s.sopRecord?.facultyPhotos) ? s.sopRecord!.facultyPhotos.length : 0;
-      return (s.sopRecord?.attendedCount ?? activeCnt) > 0 || fPhotoCnt > 0 || Boolean(s.sopRecord?.signedOffAt);
+      return activeCnt > 0 || fPhotoCnt > 0 || Boolean(s.sopRecord?.signedOffAt);
     }).length;
     const totalAttendanceSum = sessions.reduce((sum, s) => {
       const activeCnt = activityLogs.filter(
         (l) => l.sessionId === s.id && (l.activityDone || l.submittedAt),
       ).length;
-      return sum + (s.sopRecord?.attendedCount ?? activeCnt);
+      return sum + activeCnt;
     }, 0);
     const completedPracticalCount = practicalSubs.filter(
       (p) => p.status === "SUBMITTED" || p.status === "REVIEWED" || Boolean(p.submittedAt),
@@ -192,7 +191,7 @@ export async function GET(req: Request) {
           Object.values((sopRec.postChecks as Record<string, boolean>) ?? {}).filter(Boolean).length
         : 0;
 
-      const text = `U${sess.unit.number} S${sess.number}: ${plm?.activityName ?? sess.title} | Attended: ${attended} (Portal: ${onlineActive}) | Photos: ${photoCnt} | SOP: ${
+      const text = `U${sess.unit.number} S${sess.number}: ${plm?.activityName ?? sess.title} | Participated: ${onlineActive}/${students.length} | Photos: ${photoCnt} | SOP: ${
         sopRec?.signedOffAt ? "Signed" : `${sopDone}/31`
       }${sopRec ? ` (${sopRec.totalScore}/20)` : ""}`;
       const lines = wrapPdfLines(text, pdf.regular, 8, CONTENT_WIDTH - 12);
@@ -206,7 +205,7 @@ export async function GET(req: Request) {
         borderWidth: 0.4,
         borderColor: rgb(0.86, 0.88, 0.92),
         color:
-          (sess.sopRecord?.attendedCount ?? onlineActive) > 0 || photoCnt > 0
+          onlineActive > 0 || photoCnt > 0
             ? rgb(0.96, 0.99, 0.97)
             : rgb(0.99, 0.99, 1),
       });

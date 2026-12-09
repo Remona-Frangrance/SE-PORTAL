@@ -73,8 +73,6 @@ export default async function FacultyActivitiesHub({
       activityName: getPlmSession(s.number)?.activityName ?? s.title,
       onlineParticipated,
       totalStudentsEnrolled,
-      attendedCount: rec?.attendedCount ?? null,
-      actualDate: rec?.actualDate ?? null,
       facultyPhotos: fPhotos,
       sopSigned: Boolean(rec?.signedOffAt),
     };
@@ -82,7 +80,7 @@ export default async function FacultyActivitiesHub({
 
   const totalFacultyPhotos = sessionProofRows.reduce((sum, r) => sum + r.facultyPhotos.length, 0);
   const conductedSessionsCount = sessionProofRows.filter(
-    (r) => (r.attendedCount ?? r.onlineParticipated) > 0 || r.facultyPhotos.length > 0 || r.sopSigned,
+    (r) => r.onlineParticipated > 0 || r.facultyPhotos.length > 0 || r.sopSigned,
   ).length;
   const rated = logs.filter((l) => l.feedbackRating !== null);
   const avgRating = rated.length
@@ -123,27 +121,27 @@ export default async function FacultyActivitiesHub({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageTitle
-          title="PLM Session Activities, POE Studio & Student Evidence"
-          sub="Interactive 2-hour session activities (Predict → Observe → Explain), 10 PLM Special run sheets, 16 teaching techniques, 18 EHM activities, and verified student participation logs."
+          title="PLM Activities & Student Evidence"
+          sub="Manage class activity photos, automatic student participation counts, verified feedback, and semester reports."
         />
         <div className="flex flex-wrap gap-2">
           <a
             href={dossierHref}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700"
           >
-            <Download className="h-3.5 w-3.5" /> Combined PLM Proof PDF
+            <Download className="h-4 w-4" /> Combined Proof PDF
           </a>
           <a
             href="/api/faculty/plm-export"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" /> Full Excel Proof Report
+            <FileSpreadsheet className="h-4 w-4" /> Full Excel Report
           </a>
           <Link
             href="/faculty/sop"
-            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-800 hover:bg-indigo-100"
           >
-            <FileText className="h-3.5 w-3.5" /> Daily SOP Studio
+            <FileText className="h-4 w-4" /> Daily SOP
           </Link>
           <CsvExportButton
             filename="BET1CE12303-activity-evidence.csv"
@@ -180,19 +178,19 @@ export default async function FacultyActivitiesHub({
       </div>
 
       {/* Section Tabs */}
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div className="flex flex-wrap gap-2 text-sm">
         {[
-          { key: "photos", label: `Session Attendance & Class Photos (${totalFacultyPhotos})` },
-          { key: "evidence", label: `Student Evidence & Feedback (${logs.length})` },
-          { key: "sessions", label: "45 Session Teaching Cards & POE" },
-          { key: "special", label: "10 PLM Special Run Sheets" },
-          { key: "playbook", label: "16 Techniques, 12 Boosters, 18 EHM & Rubric" },
+          { key: "photos", label: `Session Class Photos (${totalFacultyPhotos})` },
+          { key: "evidence", label: `Student Submissions (${logs.length})` },
+          { key: "sessions", label: "45 Session Plans" },
+          { key: "special", label: "10 Special Run Sheets" },
+          { key: "playbook", label: "16 Techniques, Boosters & EHM" },
         ].map((t) => (
           <Link
             key={t.key}
             href={`/faculty/activities?tab=${t.key}`}
             prefetch={false}
-            className={`rounded-lg px-3 py-2 font-semibold transition ${
+            className={`rounded-xl px-4 py-2 font-semibold transition ${
               tab === t.key
                 ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm"
                 : "border border-line bg-surface text-muted hover:text-ink"
@@ -205,23 +203,23 @@ export default async function FacultyActivitiesHub({
 
       {/* TAB 1: STUDENT EVIDENCE & FEEDBACK LOGS */}
       {tab === "evidence" && (
-        <div className="space-y-4">
-          <form className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-4 text-xs">
+        <div className="space-y-4 text-sm">
+          <form className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-4 text-sm">
             <input type="hidden" name="tab" value="evidence" />
-            <select name="unit" defaultValue={unitFilter ?? ""} className="input w-36 text-xs">
+            <select name="unit" defaultValue={unitFilter ?? ""} className="input w-40">
               <option value="">All Units</option>
               {[1, 2, 3, 4, 5].map((u) => (
                 <option key={u} value={u}>Unit {u}</option>
               ))}
             </select>
-            <select name="session" defaultValue={sessionFilter ?? ""} className="input max-w-xs text-xs">
+            <select name="session" defaultValue={sessionFilter ?? ""} className="input max-w-xs">
               <option value="">All 45 Sessions</option>
               {sessionsList.map((s) => (
                 <option key={s.number} value={s.number}>Session {s.number}: {s.title}</option>
               ))}
             </select>
-            <button type="submit" className="btn-ghost text-xs">Filter Evidence</button>
-            <Link href="/faculty/activities?tab=evidence" prefetch={false} className="btn-ghost text-xs">Reset</Link>
+            <button type="submit" className="btn-ghost">Filter Evidence</button>
+            <Link href="/faculty/activities?tab=evidence" prefetch={false} className="btn-ghost">Reset</Link>
           </form>
 
           {logs.length === 0 ? (
@@ -262,20 +260,20 @@ export default async function FacultyActivitiesHub({
                     <div key={studentId} className="rounded-2xl border border-line bg-surface p-5 space-y-3 shadow-sm">
                       {/* Single Student Summary Header */}
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-base font-bold text-ink">{group.student.name}</span>
-                            <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                            <span className="text-lg font-bold text-ink">{group.student.name}</span>
+                            <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-sm font-semibold text-slate-700">
                               {group.student.rollNo ?? group.student.email}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-xs text-muted">
+                          <p className="mt-1 text-sm text-muted break-words">
                             {sorted.length} session{sorted.length === 1 ? "" : "s"} recorded
                             {latestMuddy ? ` · Top Muddiest Point: "${latestMuddy}"` : ""}
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
                           <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-emerald-700 dark:text-emerald-300">
                             {verifiedSessions} Verified ✓
                           </span>
@@ -435,11 +433,11 @@ export default async function FacultyActivitiesHub({
       {/* TAB 2: ALL 45 SESSION CARDS */}
       {tab === "sessions" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex flex-wrap gap-2 text-sm">
             <Link
               href="/faculty/activities?tab=sessions"
               prefetch={false}
-              className={`rounded-lg px-3 py-1.5 font-medium ${!unitFilter ? "bg-indigo-600 text-white" : "border border-line bg-surface"}`}
+              className={`rounded-xl px-3.5 py-2 font-semibold ${!unitFilter ? "bg-indigo-600 text-white" : "border border-line bg-surface"}`}
             >
               All 45 Sessions
             </Link>
@@ -448,7 +446,7 @@ export default async function FacultyActivitiesHub({
                 key={u}
                 href={`/faculty/activities?tab=sessions&unit=${u}`}
                 prefetch={false}
-                className={`rounded-lg px-3 py-1.5 font-medium ${unitFilter === u ? "bg-indigo-600 text-white" : "border border-line bg-surface"}`}
+                className={`rounded-xl px-3.5 py-2 font-semibold ${unitFilter === u ? "bg-indigo-600 text-white" : "border border-line bg-surface"}`}
               >
                 Unit {u} (9 Sessions)
               </Link>
@@ -457,45 +455,45 @@ export default async function FacultyActivitiesHub({
 
           <div className="space-y-3">
             {filteredSessions.map((s) => (
-              <details key={s.sessionNumber} className="rounded-xl border border-line bg-surface p-4 text-xs">
+              <details key={s.sessionNumber} className="rounded-xl border border-line bg-surface p-4 text-sm">
                 <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-indigo-500/15 px-2 py-0.5 font-bold text-indigo-700 dark:text-indigo-300">
+                      <span className="rounded bg-indigo-500/15 px-2.5 py-0.5 text-sm font-bold text-indigo-700 dark:text-indigo-300">
                         Unit {s.unitNumber} · Session {s.sessionNumber}
                       </span>
-                      <span className="rounded bg-bg px-2 py-0.5 font-semibold text-muted">{s.sessionType}</span>
-                      {s.ehmTag !== "-" && <span className="rounded bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-700 dark:text-amber-300">{s.ehmTag}</span>}
-                      {s.alaTag !== "-" && <span className="rounded bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-700 dark:text-sky-300">{s.alaTag}</span>}
+                      <span className="rounded bg-bg px-2.5 py-0.5 text-xs font-semibold text-muted">{s.sessionType}</span>
+                      {s.ehmTag !== "-" && <span className="rounded bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">{s.ehmTag}</span>}
+                      {s.alaTag !== "-" && <span className="rounded bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">{s.alaTag}</span>}
                     </div>
-                    <p className="mt-1 text-sm font-bold text-ink">{s.activityName} — <span className="font-normal text-muted">{s.topic}</span></p>
+                    <p className="mt-1.5 text-base font-bold text-ink break-words">{s.activityName} — <span className="font-normal text-muted">{s.topic}</span></p>
                   </div>
-                  <span className="text-muted font-medium">{s.booster}</span>
+                  <span className="text-sm text-muted font-medium">{s.booster}</span>
                 </summary>
 
                 <div className="mt-4 space-y-3 border-t border-line pt-4">
-                  <p className="text-sm text-ink">{s.activityDescription}</p>
+                  <p className="text-base text-ink">{s.activityDescription}</p>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <div className="rounded-lg bg-bg p-3 space-y-1">
-                      <p className="font-semibold text-indigo-600 dark:text-indigo-400">Hour 1 (0–60 min)</p>
-                      <pre className="whitespace-pre-wrap font-sans text-muted">{s.hour1}</pre>
+                    <div className="rounded-lg bg-bg p-3.5 space-y-1 min-w-0">
+                      <p className="font-bold text-indigo-600 dark:text-indigo-400">Hour 1 (0–60 min)</p>
+                      <pre className="whitespace-pre-wrap break-words font-sans text-sm text-muted">{s.hour1}</pre>
                     </div>
-                    <div className="rounded-lg bg-bg p-3 space-y-1">
-                      <p className="font-semibold text-emerald-600 dark:text-emerald-400">Hour 2 (60–120 min)</p>
-                      <pre className="whitespace-pre-wrap font-sans text-muted">{s.hour2}</pre>
+                    <div className="rounded-lg bg-bg p-3.5 space-y-1 min-w-0">
+                      <p className="font-bold text-emerald-600 dark:text-emerald-400">Hour 2 (60–120 min)</p>
+                      <pre className="whitespace-pre-wrap break-words font-sans text-sm text-muted">{s.hour2}</pre>
                     </div>
                   </div>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <div className="rounded-lg bg-bg p-3">
-                      <p className="font-semibold">What Faculty Does:</p>
+                    <div className="rounded-lg bg-bg p-3.5 min-w-0 break-words">
+                      <p className="font-bold">What Faculty Does:</p>
                       <p className="text-muted">{s.whatFacultyDoes}</p>
-                      <p className="mt-1 font-semibold">If Time Short / If Students Struggle:</p>
+                      <p className="mt-2 font-bold">If Time Short / If Students Struggle:</p>
                       <p className="text-muted">{s.ifTimeShort} | {s.ifStruggle}</p>
                     </div>
-                    <div className="rounded-lg bg-bg p-3">
-                      <p className="font-semibold">POE Predict Prompt:</p>
+                    <div className="rounded-lg bg-bg p-3.5 min-w-0 break-words">
+                      <p className="font-bold">Prompt:</p>
                       <p className="text-muted">{s.poe.predictQuestion}</p>
-                      <p className="mt-1 font-semibold">Student Output &amp; Tags:</p>
+                      <p className="mt-2 font-bold">Student Output &amp; Tags:</p>
                       <p className="text-muted">{s.studentOutput} · ATP: {s.atpTags}</p>
                     </div>
                   </div>
@@ -508,18 +506,18 @@ export default async function FacultyActivitiesHub({
 
       {/* TAB 3: 10 PLM SPECIAL RUN SHEETS */}
       {tab === "special" && (
-        <div className="grid gap-4 lg:grid-cols-2 text-xs">
+        <div className="grid gap-4 lg:grid-cols-2 text-sm">
           {PLM_SPECIAL_PLANS.map((sp) => (
-            <div key={sp.sessionNumber} className="rounded-xl border border-emerald-500/30 bg-surface p-5 space-y-3">
+            <div key={sp.sessionNumber} className="min-w-0 rounded-xl border border-emerald-500/30 bg-surface p-5 space-y-3 break-words">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 font-semibold text-white">
+                <span className="rounded-full bg-emerald-600 px-3 py-1 text-sm font-semibold text-white">
                   {sp.unit} · Session {sp.sessionNumber}
                 </span>
-                <span className="rounded bg-bg px-2 py-0.5 font-medium text-muted">{sp.method}</span>
+                <span className="rounded bg-bg px-2.5 py-1 text-xs font-medium text-muted">{sp.method}</span>
               </div>
-              <h3 className="text-base font-bold text-ink">{sp.activityName}</h3>
+              <h3 className="text-lg font-bold text-ink">{sp.activityName}</h3>
               <p className="text-muted">{sp.learningObjective}</p>
-              <div className="rounded-lg bg-bg p-3 space-y-1.5">
+              <div className="rounded-lg bg-bg p-3.5 space-y-1.5">
                 <p><strong>Timing Run Sheet:</strong> {sp.stepByStepTiming}</p>
                 <p><strong>Group Setup:</strong> {sp.groupSetup}</p>
                 <p><strong>Faculty Prep:</strong> {sp.facultyPrep}</p>
@@ -528,7 +526,7 @@ export default async function FacultyActivitiesHub({
                 <p className="text-emerald-700 dark:text-emerald-300 font-semibold">{sp.quickRubric}</p>
                 <p className="text-amber-700 dark:text-amber-300"><strong>Backup Plan:</strong> {sp.backupPlan}</p>
               </div>
-              <p className="text-[11px] text-muted">{sp.tags}</p>
+              <p className="text-xs text-muted">{sp.tags}</p>
             </div>
           ))}
         </div>
@@ -536,17 +534,17 @@ export default async function FacultyActivitiesHub({
 
       {/* TAB 4: TEACHING PLAYBOOK, BOOSTERS, EHM & OBSERVATION CHECKLIST */}
       {tab === "playbook" && (
-        <div className="space-y-8 text-xs">
+        <div className="space-y-8 text-sm">
           <section className="space-y-3">
-            <h2 className="text-base font-bold flex items-center gap-2 text-ink">
-              <Sparkles className="h-4 w-4 text-brand" /> 16 Interactive Teaching Techniques Playbook
+            <h2 className="text-lg font-bold flex items-center gap-2 text-ink">
+              <Sparkles className="h-5 w-5 text-brand" /> 16 Interactive Teaching Techniques Playbook
             </h2>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {TEACHING_TECHNIQUES.map((t) => (
-                <div key={t.name} className="rounded-xl border border-line bg-surface p-4 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-ink">{t.name}</span>
-                    <span className="rounded bg-brand/10 px-2 py-0.5 font-semibold text-brand">{t.time}</span>
+                <div key={t.name} className="min-w-0 rounded-xl border border-line bg-surface p-4 space-y-2 break-words">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-base text-ink">{t.name}</span>
+                    <span className="shrink-0 rounded-lg bg-brand/10 px-2.5 py-0.5 text-xs font-bold text-brand">{t.time}</span>
                   </div>
                   <p className="text-muted">{t.steps}</p>
                   <p className="text-indigo-600 dark:text-indigo-400"><strong>Example:</strong> {t.example}</p>
@@ -558,58 +556,45 @@ export default async function FacultyActivitiesHub({
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-ink">12 Regular Session Boosters (5–10 Min Add-Ons)</h2>
-            <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
+            <h2 className="text-lg font-bold text-ink">12 Regular Session Boosters (5–10 Min Add-Ons)</h2>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {REGULAR_BOOSTERS.map((b) => (
-                <div key={b.name} className="rounded-xl border border-line bg-surface p-3.5 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-ink">{b.name}</span>
-                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">{b.time}</span>
+                <div key={b.name} className="min-w-0 rounded-xl border border-line bg-surface p-4 space-y-1.5 break-words">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-base text-ink">{b.name}</span>
+                    <span className="shrink-0 text-xs font-bold text-emerald-600 dark:text-emerald-400">{b.time}</span>
                   </div>
                   <p className="text-muted">{b.how}</p>
-                  <p className="text-[11px] text-brand">{b.why}</p>
+                  <p className="text-xs font-semibold text-brand">{b.why}</p>
                 </div>
               ))}
             </div>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-ink">18 EHM Extra-Knowledge Activities</h2>
-            <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-              <table className="w-full">
-                <thead className="border-b border-line bg-bg text-left text-muted">
-                  <tr>
-                    <th className="p-2.5">Tag</th>
-                    <th className="p-2.5">Session</th>
-                    <th className="p-2.5">Extra Knowledge Beyond Syllabus</th>
-                    <th className="p-2.5">Class Activity</th>
-                    <th className="p-2.5">Time</th>
-                    <th className="p-2.5">Skill</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {EHM_ACTIVITIES.map((e) => (
-                    <tr key={e.tag} className="border-b border-line last:border-0">
-                      <td className="p-2.5 font-mono font-bold text-brand">{e.tag}</td>
-                      <td className="p-2.5">S{e.session}</td>
-                      <td className="p-2.5 font-medium text-ink">{e.title}</td>
-                      <td className="p-2.5 text-muted">{e.activity}</td>
-                      <td className="p-2.5">{e.time}</td>
-                      <td className="p-2.5">{e.skill}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <h2 className="text-lg font-bold text-ink">18 EHM Extra-Knowledge Activities</h2>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {EHM_ACTIVITIES.map((e) => (
+                <div key={e.tag} className="min-w-0 rounded-xl border border-line bg-surface p-4 space-y-1.5 break-words">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-brand">{e.tag} · S{e.session}</span>
+                    <span className="rounded bg-bg px-2 py-0.5 text-xs font-semibold text-muted">{e.time}</span>
+                  </div>
+                  <h3 className="font-bold text-base text-ink">{e.title}</h3>
+                  <p className="text-muted">{e.activity}</p>
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Skill: {e.skill}</p>
+                </div>
+              ))}
             </div>
           </section>
 
           <section className="rounded-xl border border-line bg-surface p-5 space-y-3">
-            <h2 className="text-base font-bold flex items-center gap-2 text-ink">
-              <ClipboardCheck className="h-4 w-4 text-emerald-600" /> HOD / Peer Class Observation 10-Point Rubric (2 Marks Each = 20)
+            <h2 className="text-lg font-bold flex items-center gap-2 text-ink">
+              <ClipboardCheck className="h-5 w-5 text-emerald-600" /> HOD / Peer Class Observation 10-Point Rubric (2 Marks Each = 20)
             </h2>
-            <ol className="grid gap-2 md:grid-cols-2">
+            <ol className="grid gap-3 md:grid-cols-2">
               {CLASS_OBSERVATION_ITEMS.map((item, idx) => (
-                <li key={idx} className="rounded-lg border border-line bg-bg px-3 py-2 text-ink">
+                <li key={idx} className="rounded-lg border border-line bg-bg px-3.5 py-2.5 text-ink">
                   <strong className="text-brand">{idx + 1}.</strong> {item}
                 </li>
               ))}

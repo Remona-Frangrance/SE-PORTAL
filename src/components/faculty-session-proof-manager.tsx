@@ -9,7 +9,6 @@ import {
   FileText,
   ImagePlus,
   Loader2,
-  Save,
   Trash2,
   Users,
 } from "lucide-react";
@@ -17,7 +16,6 @@ import type { ActivityPhotoProof } from "@/lib/engine-types";
 import {
   deleteFacultySessionPhotoAction,
   saveFacultySessionPhotoAction,
-  saveSessionAttendanceAction,
 } from "@/actions/sop";
 
 export interface FacultySessionProofRow {
@@ -28,8 +26,6 @@ export interface FacultySessionProofRow {
   activityName: string;
   onlineParticipated: number;
   totalStudentsEnrolled: number;
-  attendedCount: number | null;
-  actualDate: string | null;
   facultyPhotos: ActivityPhotoProof[];
   sopSigned: boolean;
 }
@@ -44,18 +40,6 @@ export function FacultySessionProofManager({
   const [items, setItems] = useState<FacultySessionProofRow[]>(rows);
   const [busySessionId, setBusySessionId] = useState<string | null>(null);
   const [captionMap, setCaptionMap] = useState<Record<string, string>>({});
-  const [attendanceDraft, setAttendanceDraft] = useState<Record<string, string>>(() => {
-    const m: Record<string, string> = {};
-    for (const r of rows) {
-      m[r.sessionId] = r.attendedCount !== null ? String(r.attendedCount) : "";
-    }
-    return m;
-  });
-  const [dateDraft, setDateDraft] = useState<Record<string, string>>(() => {
-    const m: Record<string, string> = {};
-    for (const r of rows) m[r.sessionId] = r.actualDate ?? "";
-    return m;
-  });
   const [statusMap, setStatusMap] = useState<Record<string, string>>({});
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -82,31 +66,6 @@ export function FacultySessionProofManager({
       return canvas.toDataURL("image/jpeg", quality);
     } finally {
       URL.revokeObjectURL(url);
-    }
-  }
-
-  async function handleSaveAttendance(row: FacultySessionProofRow) {
-    const raw = attendanceDraft[row.sessionId]?.trim();
-    const num = raw === "" ? row.onlineParticipated : Math.max(0, Number(raw) || 0);
-    setBusySessionId(row.sessionId);
-    try {
-      const res = await saveSessionAttendanceAction({
-        sessionId: row.sessionId,
-        attendedCount: num,
-        actualDate: dateDraft[row.sessionId] ?? "",
-      });
-      if (res.ok) {
-        setItems((prev) =>
-          prev.map((it) =>
-            it.sessionId === row.sessionId
-              ? { ...it, attendedCount: num, actualDate: dateDraft[row.sessionId] || null }
-              : it,
-          ),
-        );
-        setStatusMap((prev) => ({ ...prev, [row.sessionId]: "Saved ✓" }));
-      }
-    } finally {
-      setBusySessionId(null);
     }
   }
 
@@ -161,7 +120,7 @@ export function FacultySessionProofManager({
         finalUrl = await compressJpeg(file, 720, 0.6);
       }
 
-      const caption = captionMap[row.sessionId]?.trim() || `S${row.sessionNumber} Class Activity Photo`;
+      const caption = captionMap[row.sessionId]?.trim() || `Session ${row.sessionNumber} Class Photo`;
       const res = await saveFacultySessionPhotoAction({
         sessionId: row.sessionId,
         caption,
@@ -208,22 +167,22 @@ export function FacultySessionProofManager({
 
   const visible = items.filter((r) => {
     if (unitFilter !== "ALL" && r.unitNumber !== unitFilter) return false;
-    if (onlyWithProof && r.facultyPhotos.length === 0 && (r.attendedCount ?? r.onlineParticipated) === 0) {
+    if (onlyWithProof && r.facultyPhotos.length === 0 && r.onlineParticipated === 0) {
       return false;
     }
     return true;
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
           {(["ALL", 1, 2, 3, 4, 5] as const).map((u) => (
             <button
               key={String(u)}
               type="button"
               onClick={() => setUnitFilter(u)}
-              className={`rounded-xl px-3 py-1.5 font-bold transition ${
+              className={`rounded-xl px-3.5 py-2 font-bold transition ${
                 unitFilter === u
                   ? "bg-indigo-600 text-white"
                   : "border border-line bg-bg text-ink hover:bg-indigo-50"
@@ -235,162 +194,120 @@ export function FacultySessionProofManager({
           <button
             type="button"
             onClick={() => setOnlyWithProof((v) => !v)}
-            className={`ml-2 rounded-xl border px-3 py-1.5 font-bold transition ${
+            className={`rounded-xl border px-3.5 py-2 font-bold transition ${
               onlyWithProof
                 ? "border-emerald-500 bg-emerald-50 text-emerald-800"
                 : "border-line bg-bg text-muted hover:text-ink"
             }`}
           >
-            {onlyWithProof ? "Showing Active / With Photos ✓" : "Filter Active Sessions"}
+            {onlyWithProof ? "Active Sessions Only ✓" : "Filter Active Sessions"}
           </button>
         </div>
 
         <a
           href={unitFilter === "ALL" ? "/api/faculty/plm-dossier-pdf" : `/api/faculty/plm-dossier-pdf?unit=${unitFilter}`}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 font-bold text-white shadow-sm hover:bg-indigo-700"
+          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 font-bold text-white shadow-sm hover:bg-indigo-700"
         >
-          <Download className="h-3.5 w-3.5" />
-          Download {unitFilter === "ALL" ? "Full PLM Proof" : `Unit ${unitFilter} Proof`} PDF (With Photos)
+          <Download className="h-4 w-4" />
+          Download {unitFilter === "ALL" ? "Full Proof PDF" : `Unit ${unitFilter} Proof PDF`}
         </a>
       </div>
 
       <div className="space-y-4">
         {visible.map((row) => {
           const isBusy = busySessionId === row.sessionId;
-          const displayAttended = row.attendedCount ?? row.onlineParticipated;
           return (
             <div key={row.sessionId} className="rounded-2xl border border-line bg-surface p-5 shadow-sm space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-extrabold text-white">
-                      Unit {row.unitNumber} · Session {row.sessionNumber}
+                    <span className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-extrabold text-white">
+                      Unit {row.unitNumber} · S{row.sessionNumber}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-bold text-emerald-800">
-                      <Users className="h-3.5 w-3.5" />
-                      Attended: {displayAttended}
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-800">
+                      <Users className="h-4 w-4" />
+                      Participated: {row.onlineParticipated}
                       {row.totalStudentsEnrolled > 0 ? ` / ${row.totalStudentsEnrolled}` : ""}
-                      {row.onlineParticipated > 0 ? ` (${row.onlineParticipated} portal logs)` : ""}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-3 py-0.5 text-xs font-bold text-sky-800">
-                      <Camera className="h-3.5 w-3.5" />
-                      {row.facultyPhotos.length} Class Photo{row.facultyPhotos.length === 1 ? "" : "s"}
-                    </span>
+                    {row.facultyPhotos.length > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-sm font-bold text-sky-800">
+                        <Camera className="h-4 w-4" />
+                        {row.facultyPhotos.length} Photo{row.facultyPhotos.length === 1 ? "" : "s"}
+                      </span>
+                    )}
                     {row.sopSigned && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-bold text-violet-800">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> SOP Signed
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1 text-sm font-bold text-violet-800">
+                        <CheckCircle2 className="h-4 w-4" /> SOP Signed
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1.5 text-base font-extrabold text-ink">{row.activityName}</h3>
-                  <p className="text-xs text-muted">{row.title}</p>
+                  <h3 className="text-lg font-extrabold text-ink break-words">{row.activityName}</h3>
+                  {row.title !== row.activityName && (
+                    <p className="text-sm text-muted break-words">{row.title}</p>
+                  )}
                 </div>
 
-                <div className="flex flex-wrap gap-2 text-xs">
+                <div className="flex flex-wrap gap-2 text-sm">
                   <Link
                     href={`/faculty/sop?s=${row.sessionNumber}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-bg px-3 py-2 font-bold text-ink hover:bg-indigo-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-bg px-3.5 py-2 font-bold text-ink hover:bg-indigo-50"
                   >
-                    <FileText className="h-3.5 w-3.5" /> Daily SOP
+                    <FileText className="h-4 w-4" /> Daily SOP
                   </Link>
                   <a
                     href={`/api/faculty/plm-dossier-pdf?session=${row.sessionNumber}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 font-bold text-white hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 font-bold text-white hover:bg-slate-800"
                   >
-                    <Download className="h-3.5 w-3.5" /> Session PDF
+                    <Download className="h-4 w-4" /> Session PDF
                   </a>
                 </div>
               </div>
 
-              {/* Quick Attendance + Date + Faculty Class Photo Uploader */}
-              <div className="grid gap-3 rounded-xl border border-line bg-bg/60 p-3.5 md:grid-cols-12 md:items-end">
-                <label className="md:col-span-2 space-y-1 text-xs font-bold text-ink">
-                  <span>Total Attended</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={500}
-                    value={attendanceDraft[row.sessionId] ?? ""}
-                    onChange={(e) =>
-                      setAttendanceDraft((p) => ({ ...p, [row.sessionId]: e.target.value }))
-                    }
-                    placeholder={String(row.onlineParticipated)}
-                    className="input w-full text-xs"
-                  />
-                </label>
-
-                <label className="md:col-span-2 space-y-1 text-xs font-bold text-ink">
-                  <span>Activity Date</span>
-                  <input
-                    type="date"
-                    value={dateDraft[row.sessionId] ?? ""}
-                    onChange={(e) =>
-                      setDateDraft((p) => ({ ...p, [row.sessionId]: e.target.value }))
-                    }
-                    className="input w-full text-xs"
-                  />
-                </label>
-
-                <div className="md:col-span-2">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handleSaveAttendance(row)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
-                  >
-                    <Save className="h-3.5 w-3.5" /> Save Count
-                  </button>
-                </div>
-
-                <label className="md:col-span-3 space-y-1 text-xs font-bold text-ink">
-                  <span>Photo Caption (Optional)</span>
-                  <input
-                    type="text"
-                    value={captionMap[row.sessionId] ?? ""}
-                    onChange={(e) =>
-                      setCaptionMap((p) => ({ ...p, [row.sessionId]: e.target.value }))
-                    }
-                    placeholder={`e.g. "Class group activity S${row.sessionNumber}"`}
-                    className="input w-full text-xs"
-                  />
-                </label>
-
-                <div className="md:col-span-3">
-                  <input
-                    ref={(el) => {
-                      fileRefs.current[row.sessionId] = el;
-                    }}
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => void handlePhotoUpload(row, e.target.files?.[0] ?? null)}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => fileRefs.current[row.sessionId]?.click()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
-                  >
-                    {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-                    Upload Class Photo ({row.facultyPhotos.length}/6)
-                  </button>
-                </div>
+              {/* Clean Single-Row Faculty Classroom Photo Upload Bar */}
+              <div className="flex flex-col gap-3 rounded-xl border border-line bg-bg/60 p-3.5 sm:flex-row sm:items-center">
+                <input
+                  type="text"
+                  value={captionMap[row.sessionId] ?? ""}
+                  onChange={(e) =>
+                    setCaptionMap((p) => ({ ...p, [row.sessionId]: e.target.value }))
+                  }
+                  placeholder={`Photo caption (optional, e.g. "S${row.sessionNumber} classroom activity")`}
+                  className="input flex-1"
+                />
+                <input
+                  ref={(el) => {
+                    fileRefs.current[row.sessionId] = el;
+                  }}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handlePhotoUpload(row, e.target.files?.[0] ?? null)}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => fileRefs.current[row.sessionId]?.click()}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                  Upload Class Photo ({row.facultyPhotos.length}/6)
+                </button>
               </div>
 
               {statusMap[row.sessionId] && (
-                <div className="text-xs font-bold text-emerald-700">{statusMap[row.sessionId]}</div>
+                <div className="text-sm font-bold text-emerald-700">{statusMap[row.sessionId]}</div>
               )}
 
               {row.facultyPhotos.length > 0 && (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {row.facultyPhotos.map((ph) => (
                     <div key={ph.id} className="overflow-hidden rounded-xl border border-line bg-bg">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={ph.dataUrl} alt={ph.caption} loading="lazy" className="h-36 w-full object-cover" />
-                      <div className="flex items-center justify-between gap-2 px-3 py-2">
+                      <img src={ph.dataUrl} alt={ph.caption} loading="lazy" className="h-44 w-full object-cover" />
+                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-bold text-ink">{ph.caption}</div>
-                          <div className="text-[10px] text-muted">
+                          <div className="truncate text-sm font-bold text-ink">{ph.caption}</div>
+                          <div className="text-xs text-muted">
                             {ph.uploadedAt ? new Date(ph.uploadedAt).toLocaleDateString() : ""}
                           </div>
                         </div>
@@ -398,10 +315,10 @@ export function FacultySessionProofManager({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleDeletePhoto(row, ph.id)}
-                          className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                           title="Delete photo"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
