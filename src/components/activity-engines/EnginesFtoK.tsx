@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Bug,
@@ -222,11 +223,17 @@ export function ScenarioRoleplayEngine({
                 ? `prisma.user.findFirst({ where: { password: $1 } }) // $1 strictly escaped string`
                 : `SELECT * FROM users WHERE password='${sqlPass}';`}
             </pre>
-            <div className={`rounded-xl p-4 text-base font-bold ${!patchOn && sqlPass.includes("'") ? "bg-rose-600" : "bg-emerald-600"}`}>
+            <motion.div
+              key={`${patchOn}-${sqlPass}`}
+              initial={{ scale: 0.96, opacity: 0.5 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 280, damping: 18 }}
+              className={`rounded-xl p-4 text-base font-bold ${!patchOn && sqlPass.includes("'") ? "bg-rose-600 shadow-lg shadow-rose-900/40" : "bg-emerald-600 shadow-lg shadow-emerald-900/40"}`}
+            >
               {!patchOn && sqlPass.includes("'")
                 ? "🚨 LOGIN BYPASSED! Vulnerable string concatenation executed injected SQL!"
-                : "🛡 SAFE! Attack string treated strictly as plain literal data."}
-            </div>
+                : "🛡 SAFE SHIELD! Attack string treated strictly as plain literal data."}
+            </motion.div>
           </div>
         </div>
       )}
@@ -694,34 +701,49 @@ export function EscapeRoomEngine({
           Engine I · Escape Room ({Math.min(stage + 1, locks.length)} / {locks.length} Locks)
         </span>
       </div>
-      {stage >= locks.length ? (
-        <div className="rounded-2xl bg-emerald-600 p-6 text-center text-xl font-extrabold text-white">
-          🎉 ESCAPED! All {locks.length} Project Locks Cracked!
-        </div>
-      ) : (
-        <div className="space-y-4 rounded-2xl border-2 border-orange-200 bg-orange-50/60 p-6">
-          <div className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-            <Lock className="h-5 w-5 text-orange-600" /> {cur.clue}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {cur.opts.map((o) => (
-              <button
-                key={o}
-                type="button"
-                onClick={() => {
-                  if (o === cur.ans) setStage((s) => s + 1);
-                  else {
-                    onMistake({ engine: "Engine I · Escape Room", prompt: cur.clue, picked: o, expected: cur.ans, reason: `Correct tool to unlock: ${cur.ans}` });
-                  }
-                }}
-                className="rounded-xl border-2 border-orange-300 bg-white p-4 text-left text-base font-bold hover:border-emerald-500"
-              >
-                {o}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <AnimatePresence mode="wait">
+        {stage >= locks.length ? (
+          <motion.div
+            key="escaped"
+            initial={{ scale: 0.85, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 240, damping: 16 }}
+            className="rounded-2xl bg-emerald-600 p-8 text-center text-2xl font-extrabold text-white shadow-lg"
+          >
+            🎉 ESCAPED! All {locks.length} Project Locks Cracked!
+          </motion.div>
+        ) : (
+          <motion.div
+            key={stage}
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.25 }}
+            className="space-y-4 rounded-2xl border-2 border-orange-200 bg-orange-50/60 p-6"
+          >
+            <div className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+              <Lock className="h-6 w-6 text-orange-600" /> {cur.clue}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {cur.opts.map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  onClick={() => {
+                    if (o === cur.ans) setStage((s) => s + 1);
+                    else {
+                      onMistake({ engine: "Engine I · Escape Room", prompt: cur.clue, picked: o, expected: cur.ans, reason: `Correct tool to unlock: ${cur.ans}` });
+                    }
+                  }}
+                  className="rounded-xl border-2 border-orange-300 bg-white p-4 text-left text-base font-bold hover:border-emerald-500 transition"
+                >
+                  {o}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -939,9 +961,18 @@ export function RealtimeVoteAuctionPokerEngine({ sessionId, sessionNumber }: { s
         <div className="space-y-4">
           <div className="flex flex-wrap gap-3">
             {["1", "2", "3", "5", "8", "13", "21"].map((n) => (
-              <button key={n} type="button" onClick={() => { setPokerPick(n); postBoard(`Estimate: ${n} pts`); }} className={`h-20 w-16 rounded-2xl border-2 text-2xl font-extrabold transition ${pokerPick === n ? "border-purple-600 bg-purple-600 text-white scale-110" : "border-slate-300 bg-slate-50 text-slate-800 hover:border-purple-400"}`}>
+              <motion.button
+                key={n}
+                type="button"
+                whileHover={{ y: -6, scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                animate={{ scale: pokerPick === n ? 1.12 : 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 18 }}
+                onClick={() => { setPokerPick(n); postBoard(`Estimate: ${n} pts`); }}
+                className={`h-24 w-20 rounded-2xl border-2 text-2xl font-extrabold shadow-sm ${pokerPick === n ? "border-purple-600 bg-purple-600 text-white shadow-lg" : "border-slate-300 bg-slate-50 text-slate-800 hover:border-purple-400"}`}
+              >
                 {n}
-              </button>
+              </motion.button>
             ))}
           </div>
           <div className="text-sm font-bold text-slate-600">Class Estimates Posted: {entries.map((e) => `${e.student?.name?.split(" ")[0] ?? "User"} (${e.title?.replace("Estimate: ", "")})`).join(" · ")}</div>

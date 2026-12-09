@@ -1,25 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
   Code2,
-  GitBranch,
   GitCommit,
   GripVertical,
-  Layers,
   Lock,
-  Pause,
-  Play,
   Plus,
   RotateCcw,
-  Sparkles,
   Trophy,
   XCircle,
 } from "lucide-react";
+import {
+  ArchitectureLaserSvg,
+  DisasterDioramaSvg,
+  SdlcTelemetryConveyor,
+  ServerLoadStreamSvg,
+  SoftwareCardIllustration,
+  VendingAutomatonSvg,
+} from "./MotionIllustrations";
 import {
   Area,
   AreaChart,
@@ -188,25 +192,40 @@ export function PredictCommitRevealEngine({
         </div>
       </div>
 
-      {/* Big Visual Prompt Card */}
-      <div className="rounded-3xl border-2 border-indigo-100 bg-gradient-to-br from-slate-50 to-indigo-50/50 p-6 sm:p-8 space-y-4">
-        <span className="inline-block rounded-xl bg-white px-4 py-1.5 text-sm font-bold text-indigo-700 shadow-sm">
-          {card.badge}
-        </span>
-        <div className={`text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug ${sessionNumber === 20 ? "font-mono text-lg sm:text-xl bg-slate-900 text-sky-300 p-4 rounded-2xl overflow-x-auto" : ""}`}>
-          {card.title}
-        </div>
-        <p className="text-base sm:text-lg text-slate-600">{card.clue}</p>
+      {/* Big Visual Illustrated Prompt Stage */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={card.id}
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -14 }}
+          transition={{ duration: 0.28 }}
+          className="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-lg"
+        >
+          <div className="flex flex-col gap-6 md:flex-row md:items-center">
+            {sessionNumber === 1 && <SoftwareCardIllustration cardId={card.id} />}
+            {sessionNumber === 2 && <DisasterDioramaSvg id={card.id} />}
+            <div className="flex-1 space-y-3">
+              <span className="inline-block rounded-xl bg-white/10 border border-white/15 px-3.5 py-1 text-sm font-bold text-sky-300">
+                {card.badge}
+              </span>
+              <div className={`text-2xl sm:text-3xl font-extrabold text-white leading-snug ${sessionNumber === 20 ? "font-mono text-lg sm:text-xl bg-black/50 text-sky-300 p-4 rounded-2xl overflow-x-auto" : ""}`}>
+                {card.title}
+              </div>
+              <p className="text-base sm:text-lg text-slate-300">{card.clue}</p>
 
-        {sessionNumber === 1 && !locked && (
-          <input
-            value={domainGuess}
-            onChange={(e) => setDomainGuess(e.target.value)}
-            placeholder="Optional: Predict domain (e.g., FinTech, Kernel, Medical)..."
-            className="w-full max-w-md rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm sm:text-base outline-none focus:border-indigo-500"
-          />
-        )}
-      </div>
+              {sessionNumber === 1 && !locked && (
+                <input
+                  value={domainGuess}
+                  onChange={(e) => setDomainGuess(e.target.value)}
+                  placeholder="Optional: Predict domain (e.g., FinTech, Kernel, Medical)..."
+                  className="w-full max-w-md rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm sm:text-base text-white placeholder:text-slate-400 outline-none focus:border-sky-400"
+                />
+              )}
+            </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
 
       {/* Choice Buttons */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -250,7 +269,12 @@ export function PredictCommitRevealEngine({
           </button>
         </div>
       ) : (
-        <div className={`rounded-2xl border-2 p-5 space-y-3 ${isCorrect ? "border-emerald-300 bg-emerald-50" : "border-rose-300 bg-rose-50"}`}>
+        <motion.div
+          initial={isCorrect ? { scale: 0.96, opacity: 0 } : { x: 0 }}
+          animate={isCorrect ? { scale: 1, opacity: 1 } : { x: [0, -12, 12, -8, 8, 0] }}
+          transition={{ duration: 0.4 }}
+          className={`rounded-2xl border-2 p-5 space-y-3 ${isCorrect ? "border-emerald-300 bg-emerald-50" : "border-rose-300 bg-rose-50"}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-lg font-extrabold">
               {isCorrect ? (
@@ -279,7 +303,7 @@ export function PredictCommitRevealEngine({
             <br />
             {card.reason}
           </p>
-        </div>
+        </motion.div>
       )}
     </div>
   );
@@ -399,10 +423,16 @@ export function DragDropMatchEngine({
       </div>
 
       {bounceFeedback && (
-        <div className="flex items-start gap-3 rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 text-base font-bold text-rose-900">
+        <motion.div
+          key={bounceFeedback}
+          initial={{ x: 0 }}
+          animate={{ x: [0, -14, 14, -10, 10, 0] }}
+          transition={{ duration: 0.4 }}
+          className="flex items-start gap-3 rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 text-base font-bold text-rose-900"
+        >
           <AlertTriangle className="h-6 w-6 shrink-0 text-rose-600" />
           <span>{bounceFeedback}</span>
-        </div>
+        </motion.div>
       )}
 
       {/* Draggable / Tappable Source Tray */}
@@ -1138,6 +1168,7 @@ export function AnimatedSimulatorEngine({
       {/* S4 RECEIPT SDLC JOURNEY */}
       {sessionNumber === 4 && (
         <div className="space-y-4">
+          <SdlcTelemetryConveyor activeStep={receiptStep} />
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {receiptPhases.map((p, i) => (
               <button
@@ -1145,15 +1176,15 @@ export function AnimatedSimulatorEngine({
                 type="button"
                 onClick={() => setReceiptStep(i)}
                 className={`rounded-2xl border-2 p-4 text-left text-sm font-bold transition ${
-                  i === receiptStep ? "border-indigo-600 bg-indigo-600 text-white scale-105" : i < receiptStep ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50"
+                  i === receiptStep ? "border-indigo-600 bg-indigo-600 text-white scale-105 shadow-md" : i < receiptStep ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50"
                 }`}
               >
                 {p}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setReceiptStep((s) => (s + 1) % receiptPhases.length)} className="rounded-xl bg-indigo-600 px-5 py-3 text-base font-bold text-white">
-            Advance Fee Receipt to Next Phase →
+          <button type="button" onClick={() => setReceiptStep((s) => (s + 1) % receiptPhases.length)} className="rounded-xl bg-indigo-600 px-5 py-3 text-base font-bold text-white shadow hover:bg-indigo-700">
+            Advance 🧾 Fee Receipt to Next Phase →
           </button>
         </div>
       )}
@@ -1165,14 +1196,14 @@ export function AnimatedSimulatorEngine({
             <button
               type="button"
               onClick={() => setGitLog((g) => [...g, { hash: Math.random().toString(16).slice(2, 7), msg: "feat: add PDF viewer", healthy: true }])}
-              className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white"
+              className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
             >
               + git commit (Good Feature)
             </button>
             <button
               type="button"
               onClick={() => setGitLog((g) => [...g, { hash: Math.random().toString(16).slice(2, 7), msg: "bug: accidentally broke login!", healthy: false }])}
-              className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white"
+              className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700"
             >
               + git commit (Broken Code!)
             </button>
@@ -1180,20 +1211,29 @@ export function AnimatedSimulatorEngine({
               type="button"
               disabled={gitLog.length <= 1}
               onClick={() => setGitLog((g) => g.slice(0, -1))}
-              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40"
+              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40 hover:bg-indigo-700"
             >
               ↺ git revert HEAD (Instant Rollback)
             </button>
           </div>
-          <div className="space-y-2 rounded-2xl bg-slate-950 p-5">
-            {gitLog.map((c, idx) => (
-              <div key={c.hash + idx} className="flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 font-mono text-sm">
-                <GitCommit className={`h-5 w-5 ${c.healthy ? "text-emerald-400" : "text-rose-400"}`} />
-                <span className="text-sky-400 font-bold">{c.hash}</span>
-                <span className={c.healthy ? "text-slate-100" : "text-rose-300 font-bold"}>{c.msg}</span>
-                {idx === gitLog.length - 1 && <span className="ml-auto rounded bg-indigo-600 px-2.5 py-0.5 text-xs font-bold text-white">HEAD</span>}
-              </div>
-            ))}
+          <div className="space-y-2.5 rounded-2xl bg-slate-950 p-5 border border-slate-800">
+            <AnimatePresence>
+              {gitLog.map((c, idx) => (
+                <motion.div
+                  key={c.hash + idx}
+                  initial={{ opacity: 0, x: -24, scale: 0.94 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: 30, scale: 0.9 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                  className="flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 font-mono text-sm border border-slate-800"
+                >
+                  <GitCommit className={`h-5 w-5 ${c.healthy ? "text-emerald-400" : "text-rose-400"}`} />
+                  <span className="text-sky-400 font-bold">{c.hash}</span>
+                  <span className={c.healthy ? "text-slate-100" : "text-rose-300 font-bold"}>{c.msg}</span>
+                  {idx === gitLog.length - 1 && <span className="ml-auto rounded bg-indigo-600 px-2.5 py-0.5 text-xs font-bold text-white">HEAD</span>}
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
         </div>
       )}
@@ -1354,6 +1394,7 @@ export function AnimatedSimulatorEngine({
               </button>
             ))}
           </div>
+          <ArchitectureLaserSvg arch={archKind} hop={archHop} />
           <div className="grid gap-3 sm:grid-cols-4">
             {(archKind === "mvc"
               ? ["User Action", "Controller", "Model + DB", "View Render"]
@@ -1365,8 +1406,8 @@ export function AnimatedSimulatorEngine({
                 key={node}
                 type="button"
                 onClick={() => setArchHop(i)}
-                className={`rounded-2xl border-2 p-5 text-base font-extrabold transition ${
-                  i === archHop ? "border-sky-400 bg-sky-500 text-white scale-105 shadow-md" : "border-slate-200 bg-slate-50 text-slate-800"
+                className={`rounded-2xl border-2 p-4 text-base font-extrabold transition ${
+                  i === archHop ? "border-sky-400 bg-sky-600 text-white scale-105 shadow-md" : "border-slate-200 bg-slate-50 text-slate-800"
                 }`}
               >
                 {i + 1}. {node}
@@ -1380,18 +1421,12 @@ export function AnimatedSimulatorEngine({
       {sessionNumber === 26 && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2.5">
-            <button type="button" onClick={() => vmStock > 0 ? setVmState("HAS_COIN") : setVmState("OUT_OF_STOCK")} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-base font-bold text-white">Insert ₹20 Coin</button>
-            <button type="button" onClick={() => { if (vmState === "HAS_COIN") { setVmState("DISPENSING"); setVmStock((s) => Math.max(0, s - 1)); } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-base font-bold text-white">Select Drink</button>
-            <button type="button" onClick={() => setVmState(vmStock > 0 ? "IDLE" : "OUT_OF_STOCK")} className="rounded-xl bg-slate-700 px-4 py-2.5 text-base font-bold text-white">Complete / Cancel</button>
+            <button type="button" onClick={() => vmStock > 0 ? setVmState("HAS_COIN") : setVmState("OUT_OF_STOCK")} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-base font-bold text-white shadow hover:bg-indigo-700">Insert ₹20 Coin</button>
+            <button type="button" onClick={() => { if (vmState === "HAS_COIN") { setVmState("DISPENSING"); setVmStock((s) => Math.max(0, s - 1)); } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-base font-bold text-white shadow hover:bg-emerald-700">Select Drink</button>
+            <button type="button" onClick={() => setVmState(vmStock > 0 ? "IDLE" : "OUT_OF_STOCK")} className="rounded-xl bg-slate-800 px-4 py-2.5 text-base font-bold text-white">Complete / Cancel</button>
             <button type="button" onClick={() => { setVmStock(3); setVmState("IDLE"); }} className="rounded-xl border border-slate-300 px-4 py-2.5 text-base font-bold">Restock (3)</button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-4 text-center">
-            {(["IDLE", "HAS_COIN", "DISPENSING", "OUT_OF_STOCK"] as const).map((st) => (
-              <div key={st} className={`rounded-2xl border-2 p-5 text-base font-extrabold transition ${vmState === st ? "border-indigo-600 bg-indigo-600 text-white scale-105 shadow-md" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
-                {st}
-              </div>
-            ))}
-          </div>
+          <VendingAutomatonSvg state={vmState} />
           <p className="text-base font-bold text-slate-700">Stock Remaining: {vmStock} cans</p>
         </div>
       )}
@@ -1436,7 +1471,8 @@ export function AnimatedSimulatorEngine({
             </span>
           </div>
           <input type="range" min={10} max={1000} step={10} value={vUsers} onChange={(e) => setVUsers(Number(e.target.value))} className="w-full accent-indigo-600" />
-          <div className="h-[260px] w-full">
+          <ServerLoadStreamSvg users={vUsers} />
+          <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={[50, 150, 300, 450, 600, 750, 900, 1000].map((u) => ({
@@ -1466,18 +1502,26 @@ export function AnimatedSimulatorEngine({
             </div>
           )}
           {sessionNumber === 40 && (
-            <div className="space-y-3">
-              <button type="button" onClick={() => setGanttDelay((d) => !d)} className={`rounded-xl px-5 py-2.5 text-base font-bold text-white ${ganttDelay ? "bg-rose-600" : "bg-amber-500"}`}>
+            <div className="space-y-4">
+              <button type="button" onClick={() => setGanttDelay((d) => !d)} className={`rounded-xl px-5 py-2.5 text-base font-bold text-white shadow ${ganttDelay ? "bg-rose-600" : "bg-amber-500"}`}>
                 {ganttDelay ? "Reset +3 Day Delay Shock" : "Inject +3 Day Delay on API Task!"}
               </button>
-              <div className="space-y-2 text-base font-bold">
+              <div className="space-y-3 rounded-2xl bg-slate-950 p-5 text-base font-bold">
                 <div className="rounded-xl bg-indigo-600 px-4 py-3 text-white w-1/3">1. UI &amp; API: Days 1–4</div>
-                <div className={`rounded-xl px-4 py-3 text-white transition-all ${ganttDelay ? "bg-rose-600 translate-x-12" : "bg-emerald-600 translate-x-4"} w-1/2`}>
+                <motion.div
+                  animate={{ x: ganttDelay ? 72 : 24 }}
+                  transition={{ type: "spring", stiffness: 120, damping: 16 }}
+                  className={`rounded-xl px-4 py-3 text-white ${ganttDelay ? "bg-rose-600" : "bg-emerald-600"} w-1/2`}
+                >
                   2. QA Testing (Dependent): Days {ganttDelay ? "8–12 (Slipped!)" : "5–9"}
-                </div>
-                <div className={`rounded-xl px-4 py-3 text-white transition-all ${ganttDelay ? "bg-rose-700 translate-x-20" : "bg-sky-600 translate-x-8"} w-1/3`}>
+                </motion.div>
+                <motion.div
+                  animate={{ x: ganttDelay ? 140 : 60 }}
+                  transition={{ type: "spring", stiffness: 120, damping: 16 }}
+                  className={`rounded-xl px-4 py-3 text-white ${ganttDelay ? "bg-rose-700" : "bg-sky-600"} w-1/3`}
+                >
                   3. Go-Live Release: Day {ganttDelay ? "13 (Missed!)" : "10 ✓"}
-                </div>
+                </motion.div>
               </div>
             </div>
           )}
