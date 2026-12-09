@@ -88,6 +88,13 @@ export default async function FacultyActivitiesHub({
     ? PLM_SESSIONS.filter((s) => s.unitNumber === unitFilter)
     : PLM_SESSIONS;
 
+  const dossierQuery = new URLSearchParams();
+  if (unitFilter) dossierQuery.set("unit", String(unitFilter));
+  if (sessionFilter) dossierQuery.set("session", String(sessionFilter));
+  const dossierHref = dossierQuery.toString()
+    ? `/api/faculty/plm-dossier-pdf?${dossierQuery.toString()}`
+    : "/api/faculty/plm-dossier-pdf";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -97,7 +104,7 @@ export default async function FacultyActivitiesHub({
         />
         <div className="flex flex-wrap gap-2">
           <a
-            href="/api/faculty/plm-dossier-pdf"
+            href={dossierHref}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
           >
             <Download className="h-3.5 w-3.5" /> Combined PLM Proof PDF
@@ -379,7 +386,7 @@ export default async function FacultyActivitiesHub({
                                     {(l.photoProofs as unknown as ActivityPhotoProof[]).map((ph) => (
                                       <div key={ph.id} className="overflow-hidden rounded-lg border border-line bg-bg">
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={ph.dataUrl} alt={ph.caption} className="h-28 w-full object-cover" />
+                                        <img src={ph.dataUrl} alt={ph.caption} loading="lazy" className="h-28 w-full object-cover" />
                                         <div className="truncate px-2 py-1 text-[11px] font-semibold text-ink">
                                           {ph.caption}
                                         </div>
@@ -597,11 +604,20 @@ export default async function FacultyActivitiesHub({
             </div>
             <div className="flex flex-wrap gap-2">
               <a
-                href="/api/faculty/plm-dossier-pdf"
+                href={dossierHref}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-700"
               >
-                <Download className="h-3.5 w-3.5" /> Export All Photos Inside PLM Proof PDF
+                <Download className="h-3.5 w-3.5" /> Export Filtered Photo Proof PDF
               </a>
+              {[1, 2, 3, 4, 5].map((u) => (
+                <a
+                  key={u}
+                  href={`/api/faculty/plm-dossier-pdf?unit=${u}`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2.5 py-1.5 font-bold text-ink hover:bg-indigo-50"
+                >
+                  Unit {u} PDF
+                </a>
+              ))}
             </div>
           </div>
 
@@ -614,7 +630,7 @@ export default async function FacultyActivitiesHub({
               {allUploadedPhotos.map((ph) => (
                 <div key={ph.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ph.dataUrl} alt={ph.caption} className="h-52 w-full object-cover" />
+                  <img src={ph.dataUrl} alt={ph.caption} loading="lazy" className="h-52 w-full object-cover" />
                   <div className="space-y-1 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-800">

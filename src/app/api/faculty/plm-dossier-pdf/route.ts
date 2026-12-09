@@ -5,15 +5,30 @@ import { prisma } from "@/lib/prisma";
 import { getPlmSession } from "@/lib/plm-activities";
 import type { ActivityPhotoProof } from "@/lib/engine-types";
 import { cleanPdfText, CONTENT_WIDTH, MARGIN, PdfWriter, wrapPdfLines } from "@/lib/pdf-helpers";
+import { cloudinaryPdfThumbUrl } from "@/lib/cloudinary";
 
 export const dynamic = "force-dynamic";
 
-function decodeDataUrl(dataUrl: string): { kind: "jpg" | "png"; bytes: Uint8Array } | null {
-  const match = /^data:image\/(jpeg|jpg|png);base64,(.+)$/i.exec(dataUrl);
-  if (!match) return null;
-  const kind = match[1].toLowerCase() === "png" ? "png" : "jpg";
-  const bytes = Uint8Array.from(Buffer.from(match[2], "base64"));
-  return { kind, bytes };
+async function loadImageBytes(src: string): Promise<{ kind: "jpg" | "png"; bytes: Uint8Array } | null> {
+  if (src.startsWith("data:image/")) {
+    const match = /^data:image\/(jpeg|jpg|png);base64,(.+)$/i.exec(src);
+    if (!match) return null;
+    const kind = match[1].toLowerCase() === "png" ? "png" : "jpg";
+    return { kind, bytes: Uint8Array.from(Buffer.from(match[2], "base64")) };
+  }
+  if (src.startsWith("https://") || src.startsWith("http://")) {
+    try {
+      const thumbUrl = cloudinaryPdfThumbUrl(src);
+      const res = await fetch(thumbUrl);
+      if (!res.ok) return null;
+      const buf = new Uint8Array(await res.arrayBuffer());
+      const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+      return { kind: ct.includes("png") ? "png" : "jpg", bytes: buf };
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export async function GET(req: Request) {
@@ -21,7 +36,13 @@ export async function GET(req: Request) {
     await requireRole("FACULTY");
     const { searchParams } = new URL(req.url);
     const unitFilter = searchParams.get("unit") ? Number(searchParams.get("unit")) : null;
+    const sessionFilter = searchParams.get("session") ? Number(searchParams.get("session")) : null;
     const preview = searchParams.get("preview") === "1";
+
+    const sessionWhere = {
+      ...(unitFilter ? { unit: { number: unitFilter } } : {}),
+      ...(sessionFilter ? { number: sessionFilter } : {}),
+    };
 
     const [students, sessions, activityLogs, practicalSubs] = await Promise.all([
       prisma.user.findMany({
@@ -30,7 +51,7 @@ export async function GET(req: Request) {
         select: { id: true, name: true, rollNo: true, email: true },
       }),
       prisma.session.findMany({
-        where: unitFilter ? { unit: { number: unitFilter } } : undefined,
+        where: Object.keys(sessionWhere).length > 0 ? sessionWhere : undefined,
         orderBy: { number: "asc" },
         include: {
           unit: { select: { number: true } },
@@ -38,7 +59,7 @@ export async function GET(req: Request) {
         },
       }),
       prisma.sessionActivityLog.findMany({
-        where: unitFilter ? { session: { unit: { number: unitFilter } } } : undefined,
+        where: Object.keys(sessionWhere).length > 0 ? { session: sessionWhere } : undefined,
         include: {
           student: { select: { id: true, name: true, rollNo: true } },
           session: { select: { number: true, unit: { select: { number: true } } } },
@@ -97,7 +118,13 @@ export async function GET(req: Request) {
 
     pdf.drawBanner(
       "SOFTWARE ENGINEERING (BET1CE12303) - PLM SEMESTER PROOF DOSSIER",
-      `Generated on ${new Date().toLocaleDateString()} | ${unitFilter ? `Unit ${unitFilter} Scope` : "All Units (S1-S45)"} | Evidence of Execution, Activities, Practicals & Student Proofs`,
+      `Generated on ${new Date().toLocaleDateString()} | ${
+        sessionFilter
+          ? `Session S${sessionFilter} Scope`
+          : unitFilter
+            ? `Unit ${unitFilter} Scope`
+            : "All Units (S1-S45)"
+      } | Evidence of Execution, Activities, Practicals & Student Proofs`,
       `${allPhotos.length} Photos`,
     );
 
@@ -200,19 +227,37 @@ export async function GET(req: Request) {
       pdf.y -= rowH;
     }
 
-    // SECTION 3: Embedded Student Photo Proof Gallery
+    // SECTION 3: Embedded Student Photo Proof Gallery (capped cleanly for Vercel serverless response limit)
     if (allPhotos.length > 0) {
+      const isScoped = Boolean(unitFilter || sessionFilter);
+      const photosForPdf = isScoped ? allPhotos : allPhotos.slice(0, 80);
+
+      // Fetch external Cloudinary thumbnails in parallel batches of 10
+      const loadedBuffers = new Array<{ kind: "jpg" | "png"; bytes: Uint8Array } | null>(photosForPdf.length).fill(null);
+      for (let i = 0; i < photosForPdf.length; i += 10) {
+        const chunk = photosForPdf.slice(i, i + 10);
+        const results = await Promise.all(chunk.map((item) => loadImageBytes(item.dataUrl)));
+        results.forEach((res, idx) => {
+          loadedBuffers[i + idx] = res;
+        });
+      }
+
       pdf.newPage();
-      pdf.drawSectionHeader(`3. Student Classroom Activity Photo Proofs (${allPhotos.length} Photos)`);
+      pdf.drawSectionHeader(
+        photosForPdf.length < allPhotos.length
+          ? `3. Student Photo Proofs (Showing ${photosForPdf.length} of ${allPhotos.length} - filter by Unit/Session for all)`
+          : `3. Student Classroom Activity Photo Proofs (${allPhotos.length} Photos)`,
+      );
 
       const colW = (CONTENT_WIDTH - 12) / 2;
       const cardH = 195;
 
-      for (let i = 0; i < allPhotos.length; i += 2) {
+      for (let i = 0; i < photosForPdf.length; i += 2) {
         pdf.ensureSpace(cardH + 10);
-        const pair = allPhotos.slice(i, i + 2);
+        const pair = photosForPdf.slice(i, i + 2);
         for (let c = 0; c < pair.length; c++) {
           const item = pair[c];
+          const decoded = loadedBuffers[i + c];
           const x = MARGIN + c * (colW + 12);
           const topY = pdf.y;
 
@@ -226,7 +271,6 @@ export async function GET(req: Request) {
             color: rgb(0.99, 0.99, 1),
           });
 
-          const decoded = decodeDataUrl(item.dataUrl);
           if (decoded) {
             try {
               const embedded =

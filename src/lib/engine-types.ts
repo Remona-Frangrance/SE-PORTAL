@@ -13,6 +13,7 @@ export interface ActivityPhotoProof {
   id: string;
   caption: string;
   dataUrl: string;
+  publicId?: string;
   uploadedAt: string;
 }
 

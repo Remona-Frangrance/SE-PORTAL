@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
+import { destroyCloudinaryImage } from "@/lib/cloudinary";
 import type { ActivityMistakeItem, ActivityPhotoProof } from "@/lib/engine-types";
 
 export async function logActivityMistakeAction(input: {
@@ -154,21 +155,25 @@ export async function saveActivityPhotoAction(input: {
   sessionId: string;
   caption: string;
   dataUrl: string;
+  publicId?: string;
 }) {
   const user = await requireRole("STUDENT");
   const parsed = z
     .object({
       sessionId: z.string().min(1),
       caption: z.string().max(120),
-      dataUrl: z.string().min(30).max(550000),
+      dataUrl: z.string().min(10).max(550000),
+      publicId: z.string().max(260).optional(),
     })
     .safeParse(input);
   if (!parsed.success) {
-    return { ok: false as const, error: "Photo is too large or invalid (keep under ~350KB JPEG)." };
+    return { ok: false as const, error: "Photo payload invalid or too large." };
   }
-  const { sessionId, caption, dataUrl } = parsed.data;
-  if (!dataUrl.startsWith("data:image/")) {
-    return { ok: false as const, error: "Only image uploads (JPG/PNG/WebP) are supported." };
+  const { sessionId, caption, dataUrl, publicId } = parsed.data;
+  const isHttpImage = dataUrl.startsWith("https://") || dataUrl.startsWith("http://");
+  const isDataImage = dataUrl.startsWith("data:image/");
+  if (!isHttpImage && !isDataImage) {
+    return { ok: false as const, error: "Only valid image URLs or JPG/PNG/WebP images are supported." };
   }
 
   const existing = await prisma.sessionActivityLog.findUnique({
@@ -184,11 +189,17 @@ export async function saveActivityPhotoAction(input: {
     id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     caption: caption.trim() || "Classroom Activity Photo Proof",
     dataUrl,
+    ...(publicId ? { publicId } : {}),
     uploadedAt: new Date().toISOString(),
   };
 
-  // Keep up to 4 proof photos per session per student to stay fast in Postgres & PDF dossiers
-  const nextPhotos = [...prevPhotos, nextPhoto].slice(-4);
+  // Keep up to 4 proof photos per session per student
+  const combined = [...prevPhotos, nextPhoto];
+  const overflow = combined.slice(0, Math.max(0, combined.length - 4));
+  for (const old of overflow) {
+    if (old.publicId) await destroyCloudinaryImage(old.publicId);
+  }
+  const nextPhotos = combined.slice(-4);
 
   await prisma.sessionActivityLog.upsert({
     where: { studentId_sessionId: { studentId: user.id, sessionId } },
@@ -220,6 +231,10 @@ export async function deleteActivityPhotoAction(input: { sessionId: string; phot
   const prevPhotos: ActivityPhotoProof[] = Array.isArray(existing?.photoProofs)
     ? (existing!.photoProofs as unknown as ActivityPhotoProof[])
     : [];
+  const removed = prevPhotos.find((p) => p.id === input.photoId);
+  if (removed?.publicId) {
+    await destroyCloudinaryImage(removed.publicId);
+  }
   const nextPhotos = prevPhotos.filter((p) => p.id !== input.photoId);
 
   await prisma.sessionActivityLog.updateMany({

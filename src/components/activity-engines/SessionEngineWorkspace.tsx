@@ -116,7 +116,7 @@ export function SessionEngineWorkspace({
     void logActivityMistakeAction({ sessionId, ...m });
   }
 
-  async function compressImageToJpeg(file: File): Promise<string> {
+  async function compressImageToJpeg(file: File, maxDim = 1280, quality = 0.78): Promise<string> {
     const imgUrl = URL.createObjectURL(file);
     try {
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -125,7 +125,6 @@ export function SessionEngineWorkspace({
         el.onerror = () => reject(new Error("Could not decode image"));
         el.src = imgUrl;
       });
-      const maxDim = 960;
       const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
       const w = Math.max(1, Math.round(img.width * ratio));
       const h = Math.max(1, Math.round(img.height * ratio));
@@ -137,7 +136,7 @@ export function SessionEngineWorkspace({
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
-      return canvas.toDataURL("image/jpeg", 0.72);
+      return canvas.toDataURL("image/jpeg", quality);
     } finally {
       URL.revokeObjectURL(imgUrl);
     }
@@ -148,11 +147,59 @@ export function SessionEngineWorkspace({
     setPhotoError("");
     setPhotoBusy(true);
     try {
-      const dataUrl = await compressImageToJpeg(file);
+      // 1. Check if Cloudinary signed direct upload is configured
+      const signRes = await fetch("/api/cloudinary-sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionNumber }),
+      });
+      const signData = signRes.ok
+        ? ((await signRes.json()) as {
+            configured: boolean;
+            cloudName?: string;
+            apiKey?: string;
+            timestamp?: number;
+            folder?: string;
+            signature?: string;
+          })
+        : { configured: false };
+
+      let finalUrl = "";
+      let publicId: string | undefined;
+
+      if (signData.configured && signData.cloudName && signData.apiKey && signData.signature) {
+        const compressed = await compressImageToJpeg(file, 1280, 0.78);
+        const fd = new FormData();
+        fd.append("file", compressed);
+        fd.append("api_key", signData.apiKey);
+        fd.append("timestamp", String(signData.timestamp));
+        fd.append("folder", signData.folder ?? `se-portal/session-${sessionNumber}`);
+        fd.append("signature", signData.signature);
+
+        const upRes = await fetch(`https://api.cloudinary.com/v1_1/${signData.cloudName}/image/upload`, {
+          method: "POST",
+          body: fd,
+        });
+        const upJson = (await upRes.json()) as {
+          secure_url?: string;
+          public_id?: string;
+          error?: { message?: string };
+        };
+        if (!upRes.ok || !upJson.secure_url) {
+          throw new Error(upJson.error?.message || "Cloudinary upload failed");
+        }
+        finalUrl = upJson.secure_url;
+        publicId = upJson.public_id;
+      } else {
+        // Fallback: tighter inline JPEG if Cloudinary isn't configured in env
+        finalUrl = await compressImageToJpeg(file, 720, 0.6);
+      }
+
       const res = await saveActivityPhotoAction({
         sessionId,
         caption: photoCaption.trim() || `${meta.title} Photo Proof`,
-        dataUrl,
+        dataUrl: finalUrl,
+        publicId,
       });
       if (!res.ok) {
         setPhotoError(res.error);
