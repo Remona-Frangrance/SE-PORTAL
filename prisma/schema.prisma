@@ -241,6 +241,7 @@ model Session {
   milestones  MilestoneTemplate[]
   activityLogs SessionActivityLog[]
   sharedEntries SharedActivityEntry[]
+  sopRecord     SessionSopRecord?
   @@unique([unitId, number])
   @@index([number])
 }
@@ -716,6 +717,7 @@ model SessionActivityLog {
   mistakes      Json?
   activityDone  Boolean  @default(false)
   evidenceUrl   String?
+  photoProofs   Json?
   feedbackRating Int?
   confidence    String?
   muddiestPoint String?
@@ -742,4 +744,23 @@ model SharedActivityEntry {
   session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   @@index([sessionId, kind, createdAt])
+}
+
+model SessionSopRecord {
+  id                String   @id @default(cuid())
+  sessionId         String   @unique
+  planDate          String?
+  actualDate        String?
+  preparedBy        String?
+  reviewedBy        String?
+  preChecks         Json     @default("{}")
+  procedureChecks   Json     @default("{}")
+  postChecks        Json     @default("{}")
+  missingNotes      String?
+  observationScores Json     @default("{}")
+  totalScore        Int      @default(0)
+  facultyRemark     String?
+  signedOffAt       DateTime?
+  updatedAt         DateTime @updatedAt
+  session           Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 }

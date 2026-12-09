@@ -9,6 +9,13 @@ export interface ActivityMistakeItem {
   at: string;
 }
 
+export interface ActivityPhotoProof {
+  id: string;
+  caption: string;
+  dataUrl: string;
+  uploadedAt: string;
+}
+
 export interface EngineMistakeHandler {
   onMistake: (m: Omit<ActivityMistakeItem, "at">) => void;
 }

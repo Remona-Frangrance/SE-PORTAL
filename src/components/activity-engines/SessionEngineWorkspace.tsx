@@ -1,19 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Hand,
+  ImagePlus,
+  Loader2,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import type { PlmSessionPlan } from "@/lib/plm-types";
-import { ENGINE_LABELS, type ActivityMistakeItem, type EngineCode } from "@/lib/engine-types";
+import {
+  ENGINE_LABELS,
+  type ActivityMistakeItem,
+  type ActivityPhotoProof,
+  type EngineCode,
+} from "@/lib/engine-types";
 import { SESSION_ENGINE_REGISTRY } from "@/lib/session-engines-data";
-import { logActivityMistakeAction } from "@/actions/activity-live";
+import {
+  deleteActivityPhotoAction,
+  logActivityMistakeAction,
+  saveActivityPhotoAction,
+} from "@/actions/activity-live";
 import { saveActivityEvidence } from "@/actions/student";
 import { ActionForm } from "@/components/action-form";
 import {
@@ -48,6 +61,7 @@ import {
 export interface WorkspaceLogProps {
   id: string;
   mistakes: ActivityMistakeItem[];
+  photoProofs?: ActivityPhotoProof[];
   muddiestPoint: string | null;
   feedbackText: string | null;
   feedbackRating: number | null;
@@ -76,8 +90,14 @@ export function SessionEngineWorkspace({
   };
 
   const [mistakes, setMistakes] = useState<ActivityMistakeItem[]>(initialLog?.mistakes ?? []);
+  const [photos, setPhotos] = useState<ActivityPhotoProof[]>(initialLog?.photoProofs ?? []);
   const [showMistakes, setShowMistakes] = useState(false);
+  const [showPhotos, setShowPhotos] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
+  const [photoCaption, setPhotoCaption] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [unlockedGate, setUnlockedGate] = useState(sessionNumber !== 31);
   const [sentiment, setSentiment] = useState<string>(
     initialLog?.confidence && ["Excellent", "Good", "Needs Improvement", "Bad"].includes(initialLog.confidence)
@@ -94,6 +114,68 @@ export function SessionEngineWorkspace({
       return [...next, item].slice(-25);
     });
     void logActivityMistakeAction({ sessionId, ...m });
+  }
+
+  async function compressImageToJpeg(file: File): Promise<string> {
+    const imgUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Could not decode image"));
+        el.src = imgUrl;
+      });
+      const maxDim = 960;
+      const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * ratio));
+      const h = Math.max(1, Math.round(img.height * ratio));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unsupported");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL("image/jpeg", 0.72);
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }
+
+  async function handlePhotoSelected(file: File | null) {
+    if (!file) return;
+    setPhotoError("");
+    setPhotoBusy(true);
+    try {
+      const dataUrl = await compressImageToJpeg(file);
+      const res = await saveActivityPhotoAction({
+        sessionId,
+        caption: photoCaption.trim() || `${meta.title} Photo Proof`,
+        dataUrl,
+      });
+      if (!res.ok) {
+        setPhotoError(res.error);
+      } else {
+        setPhotos(res.photos);
+        setPhotoCaption("");
+      }
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setPhotoBusy(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleRemovePhoto(photoId: string) {
+    setPhotoBusy(true);
+    try {
+      const res = await deleteActivityPhotoAction({ sessionId, photoId });
+      if (res.ok) setPhotos(res.photos);
+    } finally {
+      setPhotoBusy(false);
+    }
   }
 
   return (
@@ -122,6 +204,19 @@ export function SessionEngineWorkspace({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            onClick={() => setShowPhotos((v) => !v)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
+              photos.length > 0
+                ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            <Camera className="h-4 w-4" />
+            Photo Proof ({photos.length})
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowMistakes((v) => !v)}
             className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
               mistakes.length > 0
@@ -144,6 +239,85 @@ export function SessionEngineWorkspace({
           </button>
         </div>
       </div>
+
+      {/* Expandable Photo Proof Upload Drawer for Hands-on / Physical Activity Artifacts */}
+      {showPhotos && (
+        <div className="rounded-3xl border-2 border-indigo-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-extrabold text-slate-900">
+                Upload Activity Photo Proof (Class Model / Poster / Worksheet / Output)
+              </h3>
+              <p className="text-sm text-slate-600">
+                Take or upload a clear photo of what you prepared in class (e.g., Crisis Court poster, News Kit, Paper Plane, Sticky-Note board). Up to 4 photos per session.
+              </p>
+            </div>
+            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
+              {photos.length} / 4 Uploaded
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              value={photoCaption}
+              onChange={(e) => setPhotoCaption(e.target.value)}
+              placeholder={`Caption (optional, e.g., "${meta.title.slice(0, 32)} team output")`}
+              className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => void handlePhotoSelected(e.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={photoBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {photoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+              {photoBusy ? "Uploading..." : "Choose / Take Photo"}
+            </button>
+          </div>
+
+          {photoError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700">
+              {photoError}
+            </div>
+          )}
+
+          {photos.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {photos.map((ph) => (
+                <div key={ph.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ph.dataUrl} alt={ph.caption} className="h-40 w-full object-cover" />
+                  <div className="flex items-center justify-between gap-2 p-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-900">{ph.caption}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {new Date(ph.uploadedAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemovePhoto(ph.id)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      title="Remove photo"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Expandable Mistake Learning Log (feeds Provost Report & Next Class Muddiest Point) */}
       {showMistakes && (

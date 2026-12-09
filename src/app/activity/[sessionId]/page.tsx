@@ -6,7 +6,7 @@ import { requirePageRole } from "@/lib/auth";
 import { isVisibleToStudent, visibleWhere } from "@/lib/queries";
 import { getPlmSession } from "@/lib/plm-activities";
 import { SESSION_ENGINE_REGISTRY } from "@/lib/session-engines-data";
-import type { ActivityMistakeItem } from "@/lib/engine-types";
+import type { ActivityMistakeItem, ActivityPhotoProof } from "@/lib/engine-types";
 import { SessionEngineWorkspace } from "@/components/activity-engines/SessionEngineWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +52,9 @@ export default async function StandaloneActivityTabPage({
 
   const parsedMistakes: ActivityMistakeItem[] = Array.isArray(activityLog?.mistakes)
     ? (activityLog!.mistakes as unknown as ActivityMistakeItem[])
+    : [];
+  const parsedPhotos: ActivityPhotoProof[] = Array.isArray(activityLog?.photoProofs)
+    ? (activityLog!.photoProofs as unknown as ActivityPhotoProof[])
     : [];
 
   return (
@@ -111,6 +114,7 @@ export default async function StandaloneActivityTabPage({
               ? {
                   id: activityLog.id,
                   mistakes: parsedMistakes,
+                  photoProofs: parsedPhotos,
                   muddiestPoint: activityLog.muddiestPoint,
                   feedbackText: activityLog.feedbackText,
                   feedbackRating: activityLog.feedbackRating,

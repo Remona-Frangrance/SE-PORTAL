@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import type { ActivityMistakeItem } from "@/lib/engine-types";
+import type { ActivityMistakeItem, ActivityPhotoProof } from "@/lib/engine-types";
 
 export async function logActivityMistakeAction(input: {
   sessionId: string;
@@ -148,4 +148,86 @@ export async function upvoteSharedEntryAction(input: { entryId: string }) {
     data: { votes: { increment: 1 } },
   });
   return { ok: true, votes: updated.votes };
+}
+
+export async function saveActivityPhotoAction(input: {
+  sessionId: string;
+  caption: string;
+  dataUrl: string;
+}) {
+  const user = await requireRole("STUDENT");
+  const parsed = z
+    .object({
+      sessionId: z.string().min(1),
+      caption: z.string().max(120),
+      dataUrl: z.string().min(30).max(550000),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: "Photo is too large or invalid (keep under ~350KB JPEG)." };
+  }
+  const { sessionId, caption, dataUrl } = parsed.data;
+  if (!dataUrl.startsWith("data:image/")) {
+    return { ok: false as const, error: "Only image uploads (JPG/PNG/WebP) are supported." };
+  }
+
+  const existing = await prisma.sessionActivityLog.findUnique({
+    where: { studentId_sessionId: { studentId: user.id, sessionId } },
+    select: { photoProofs: true, submittedAt: true },
+  });
+
+  const prevPhotos: ActivityPhotoProof[] = Array.isArray(existing?.photoProofs)
+    ? (existing!.photoProofs as unknown as ActivityPhotoProof[])
+    : [];
+
+  const nextPhoto: ActivityPhotoProof = {
+    id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    caption: caption.trim() || "Classroom Activity Photo Proof",
+    dataUrl,
+    uploadedAt: new Date().toISOString(),
+  };
+
+  // Keep up to 4 proof photos per session per student to stay fast in Postgres & PDF dossiers
+  const nextPhotos = [...prevPhotos, nextPhoto].slice(-4);
+
+  await prisma.sessionActivityLog.upsert({
+    where: { studentId_sessionId: { studentId: user.id, sessionId } },
+    update: {
+      photoProofs: nextPhotos as unknown as object,
+      activityDone: true,
+      submittedAt: existing?.submittedAt ?? new Date(),
+    },
+    create: {
+      studentId: user.id,
+      sessionId,
+      photoProofs: nextPhotos as unknown as object,
+      activityDone: true,
+      submittedAt: new Date(),
+    },
+  });
+
+  revalidatePath(`/activity/${sessionId}`);
+  revalidatePath("/faculty/activities");
+  return { ok: true as const, photos: nextPhotos };
+}
+
+export async function deleteActivityPhotoAction(input: { sessionId: string; photoId: string }) {
+  const user = await requireRole("STUDENT");
+  const existing = await prisma.sessionActivityLog.findUnique({
+    where: { studentId_sessionId: { studentId: user.id, sessionId: input.sessionId } },
+    select: { photoProofs: true },
+  });
+  const prevPhotos: ActivityPhotoProof[] = Array.isArray(existing?.photoProofs)
+    ? (existing!.photoProofs as unknown as ActivityPhotoProof[])
+    : [];
+  const nextPhotos = prevPhotos.filter((p) => p.id !== input.photoId);
+
+  await prisma.sessionActivityLog.updateMany({
+    where: { studentId: user.id, sessionId: input.sessionId },
+    data: { photoProofs: nextPhotos as unknown as object },
+  });
+
+  revalidatePath(`/activity/${input.sessionId}`);
+  revalidatePath("/faculty/activities");
+  return { ok: true as const, photos: nextPhotos };
 }
