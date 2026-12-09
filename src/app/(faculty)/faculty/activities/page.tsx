@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { Camera, CheckCircle2, ClipboardCheck, Download, FileSpreadsheet, FileText, Sparkles, Star } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Download, FileSpreadsheet, FileText, Sparkles, Star } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageTitle, Stat } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { CsvExportButton } from "@/components/csv-export-button";
 import { PrintButton } from "@/components/print-button";
 import { reviewActivityEvidence } from "@/actions/portal";
+import {
+  FacultySessionProofManager,
+  type FacultySessionProofRow,
+} from "@/components/faculty-session-proof-manager";
 import type { ActivityPhotoProof } from "@/lib/engine-types";
 import {
   CLASS_OBSERVATION_ITEMS,
@@ -24,11 +28,11 @@ export default async function FacultyActivitiesHub({
 }: {
   searchParams: { tab?: string; unit?: string; session?: string };
 }) {
-  const tab = searchParams.tab ?? "evidence";
+  const tab = searchParams.tab ?? "photos";
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
   const sessionFilter = searchParams.session ? Number(searchParams.session) : null;
 
-  const [logs, sessionsList] = await Promise.all([
+  const [logs, sessionsList, totalStudentsEnrolled] = await Promise.all([
     prisma.sessionActivityLog.findMany({
       where: {
         ...(sessionFilter ? { session: { number: sessionFilter } } : {}),
@@ -43,23 +47,43 @@ export default async function FacultyActivitiesHub({
     }),
     prisma.session.findMany({
       orderBy: { number: "asc" },
-      select: { number: true, title: true },
+      include: {
+        unit: { select: { number: true } },
+        sopRecord: true,
+        activityLogs: {
+          select: { activityDone: true, submittedAt: true },
+        },
+      },
     }),
+    prisma.user.count({ where: { role: "STUDENT" } }),
   ]);
 
   const verifiedCount = logs.filter((l) => Boolean(l.submittedAt)).length;
-  const allUploadedPhotos = logs.flatMap((l) =>
-    Array.isArray(l.photoProofs)
-      ? (l.photoProofs as unknown as ActivityPhotoProof[]).map((ph) => ({
-          ...ph,
-          studentName: l.student.name,
-          rollNo: l.student.rollNo ?? l.student.email,
-          sessionNumber: l.session.number,
-          unitNumber: l.session.unit.number,
-          activityTitle: getPlmSession(l.session.number)?.activityName ?? l.session.title,
-        }))
-      : [],
-  );
+  const sessionProofRows: FacultySessionProofRow[] = sessionsList.map((s) => {
+    const rec = s.sopRecord;
+    const onlineParticipated = s.activityLogs.filter((l) => l.activityDone || l.submittedAt).length;
+    const fPhotos = Array.isArray(rec?.facultyPhotos)
+      ? (rec!.facultyPhotos as unknown as ActivityPhotoProof[])
+      : [];
+    return {
+      sessionId: s.id,
+      sessionNumber: s.number,
+      unitNumber: s.unit.number,
+      title: s.title,
+      activityName: getPlmSession(s.number)?.activityName ?? s.title,
+      onlineParticipated,
+      totalStudentsEnrolled,
+      attendedCount: rec?.attendedCount ?? null,
+      actualDate: rec?.actualDate ?? null,
+      facultyPhotos: fPhotos,
+      sopSigned: Boolean(rec?.signedOffAt),
+    };
+  });
+
+  const totalFacultyPhotos = sessionProofRows.reduce((sum, r) => sum + r.facultyPhotos.length, 0);
+  const conductedSessionsCount = sessionProofRows.filter(
+    (r) => (r.attendedCount ?? r.onlineParticipated) > 0 || r.facultyPhotos.length > 0 || r.sopSigned,
+  ).length;
   const rated = logs.filter((l) => l.feedbackRating !== null);
   const avgRating = rated.length
     ? (rated.reduce((sum, r) => sum + (r.feedbackRating ?? 0), 0) / rated.length).toFixed(1)
@@ -149,17 +173,17 @@ export default async function FacultyActivitiesHub({
 
       {/* Top Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat tone="indigo" label="Student Activity Logs" value={logs.length} />
-        <Stat tone="emerald" label="Verified Submissions" value={verifiedCount} />
-        <Stat tone="sky" label="Classroom Photo Proofs" value={allUploadedPhotos.length} />
+        <Stat tone="indigo" label="Activities Executed" value={`${conductedSessionsCount} / ${sessionsList.length}`} />
+        <Stat tone="sky" label="Faculty Class Photos" value={totalFacultyPhotos} />
+        <Stat tone="emerald" label="Student Portal Submissions" value={verifiedCount} />
         <Stat tone="amber" label="Avg Activity Rating" value={avgRating === "—" ? "—" : `${avgRating} / 5`} />
       </div>
 
       {/* Section Tabs */}
       <div className="flex flex-wrap gap-2 text-xs">
         {[
+          { key: "photos", label: `Session Attendance & Class Photos (${totalFacultyPhotos})` },
           { key: "evidence", label: `Student Evidence & Feedback (${logs.length})` },
-          { key: "photos", label: `Activity Photo Proofs (${allUploadedPhotos.length})` },
           { key: "sessions", label: "45 Session Teaching Cards & POE" },
           { key: "special", label: "10 PLM Special Run Sheets" },
           { key: "playbook", label: "16 Techniques, 12 Boosters, 18 EHM & Rubric" },
@@ -594,63 +618,8 @@ export default async function FacultyActivitiesHub({
         </div>
       )}
 
-      {/* TAB: UPLOADED CLASSROOM PHOTO PROOFS GALLERY */}
-      {tab === "photos" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-xs">
-            <div className="flex items-center gap-2 font-bold text-ink">
-              <Camera className="h-4 w-4 text-indigo-600" />
-              Uploaded Student Classroom &amp; Hands-On Photo Proofs ({allUploadedPhotos.length})
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <a
-                href={dossierHref}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-700"
-              >
-                <Download className="h-3.5 w-3.5" /> Export Filtered Photo Proof PDF
-              </a>
-              {[1, 2, 3, 4, 5].map((u) => (
-                <a
-                  key={u}
-                  href={`/api/faculty/plm-dossier-pdf?unit=${u}`}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2.5 py-1.5 font-bold text-ink hover:bg-indigo-50"
-                >
-                  Unit {u} PDF
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {allUploadedPhotos.length === 0 ? (
-            <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-muted">
-              No student activity photo proofs uploaded yet. Students can click <strong>Photo Proof</strong> inside any activity workspace (e.g., S2 Crisis Court, S3 Myth Busters, S6 Paper Bridge, S9 Paper Plane) to upload live classroom photos.
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {allUploadedPhotos.map((ph) => (
-                <div key={ph.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ph.dataUrl} alt={ph.caption} loading="lazy" className="h-52 w-full object-cover" />
-                  <div className="space-y-1 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-800">
-                        Unit {ph.unitNumber} · S{ph.sessionNumber}
-                      </span>
-                      <span className="text-[11px] text-muted">
-                        {ph.uploadedAt ? new Date(ph.uploadedAt).toLocaleDateString() : ""}
-                      </span>
-                    </div>
-                    <div className="text-sm font-bold text-ink">{ph.caption}</div>
-                    <div className="text-xs font-medium text-muted">
-                      {ph.studentName} ({ph.rollNo}) · {ph.activityTitle}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* TAB: SESSION ATTENDANCE & FACULTY CLASS PHOTOS */}
+      {tab === "photos" && <FacultySessionProofManager rows={sessionProofRows} />}
     </div>
   );
 }

@@ -759,6 +759,8 @@ model SessionSopRecord {
   missingNotes      String?
   observationScores Json     @default("{}")
   totalScore        Int      @default(0)
+  attendedCount     Int?
+  facultyPhotos     Json?
   facultyRemark     String?
   signedOffAt       DateTime?
   updatedAt         DateTime @updatedAt

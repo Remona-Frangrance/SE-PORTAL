@@ -47,13 +47,19 @@ export async function GET(req: Request) {
     const rich = getRichSopDocumentData(session.number);
     const rec = session.sopRecord;
 
-    const participatedStudents = sessionLogs.filter(
-      (l) => l.activityDone || l.submittedAt || (Array.isArray(l.photoProofs) && l.photoProofs.length > 0),
-    ).length;
-    const totalPhotos = sessionLogs.reduce(
-      (sum, l) => sum + (Array.isArray(l.photoProofs) ? l.photoProofs.length : 0),
-      0,
+    const participatedStudents = Math.max(
+      rec?.attendedCount ?? 0,
+      sessionLogs.filter(
+        (l) => l.activityDone || l.submittedAt || (Array.isArray(l.photoProofs) && l.photoProofs.length > 0),
+      ).length,
     );
+    const facultyPhotoCount = Array.isArray(rec?.facultyPhotos) ? rec!.facultyPhotos.length : 0;
+    const totalPhotos =
+      facultyPhotoCount +
+      sessionLogs.reduce(
+        (sum, l) => sum + (Array.isArray(l.photoProofs) ? l.photoProofs.length : 0),
+        0,
+      );
 
     const bytes = await renderOfficialSessionSopPdf(rich, {
       practicalsLabel:

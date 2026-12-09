@@ -92,9 +92,10 @@ export async function GET() {
         "Session",
         "SOP Code",
         "Activity Name",
-        "Active Students",
-        "Total Students",
-        "Photo Proofs Uploaded",
+        "Total Attended (Faculty)",
+        "Portal Active Students",
+        "Total Enrolled",
+        "Class Photos Uploaded",
         "SOP Status",
         "SOP Observation Score (/20)",
         "Actual Date",
@@ -108,10 +109,12 @@ export async function GET() {
       const activeCnt = sLogs.filter(
         (l) => l.activityDone || l.submittedAt || (Array.isArray(l.photoProofs) && l.photoProofs.length > 0),
       ).length;
-      const photoCnt = sLogs.reduce(
-        (acc, l) => acc + (Array.isArray(l.photoProofs) ? l.photoProofs.length : 0),
-        0,
-      );
+      const facultyPhotosCnt = Array.isArray(sess.sopRecord?.facultyPhotos)
+        ? sess.sopRecord!.facultyPhotos.length
+        : 0;
+      const photoCnt =
+        facultyPhotosCnt +
+        sLogs.reduce((acc, l) => acc + (Array.isArray(l.photoProofs) ? l.photoProofs.length : 0), 0);
       const plm = getPlmSession(sess.number);
       const rec = sess.sopRecord;
       lines.push(
@@ -120,6 +123,7 @@ export async function GET() {
           `S${sess.number}`,
           `SOP/SE/S${String(sess.number).padStart(2, "0")}`,
           plm?.activityName ?? sess.title,
+          rec?.attendedCount ?? activeCnt,
           activeCnt,
           students.length,
           photoCnt,

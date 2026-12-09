@@ -84,8 +84,8 @@ export async function GET(req: Request) {
     ).length;
 
     const allPhotos: Array<{
-      studentName: string;
-      rollNo: string;
+      label: string;
+      subLabel: string;
       sessionNumber: number;
       unitNumber: number;
       caption: string;
@@ -93,13 +93,36 @@ export async function GET(req: Request) {
       dataUrl: string;
     }> = [];
 
+    for (const sess of sessions) {
+      const sLogs = activityLogs.filter((l) => l.sessionId === sess.id);
+      const onlineActive = sLogs.filter((l) => l.activityDone || l.submittedAt).length;
+      const attended = sess.sopRecord?.attendedCount ?? onlineActive;
+      const actName = getPlmSession(sess.number)?.activityName ?? sess.title;
+      const fPhotos = Array.isArray(sess.sopRecord?.facultyPhotos)
+        ? (sess.sopRecord!.facultyPhotos as unknown as ActivityPhotoProof[])
+        : [];
+      for (const raw of fPhotos) {
+        if (raw?.dataUrl) {
+          allPhotos.push({
+            label: `U${sess.unit.number} S${sess.number} | Attended: ${attended} | Class Photo`,
+            subLabel: actName,
+            sessionNumber: sess.number,
+            unitNumber: sess.unit.number,
+            caption: raw.caption || "Classroom Activity Proof",
+            uploadedAt: sess.sopRecord?.actualDate || raw.uploadedAt || "",
+            dataUrl: raw.dataUrl,
+          });
+        }
+      }
+    }
+
     for (const log of activityLogs) {
       if (Array.isArray(log.photoProofs)) {
         for (const raw of log.photoProofs as unknown as ActivityPhotoProof[]) {
           if (raw?.dataUrl) {
             allPhotos.push({
-              studentName: log.student.name,
-              rollNo: log.student.rollNo ?? "—",
+              label: `U${log.session.unit.number} S${log.session.number} | ${log.student.name} (${log.student.rollNo ?? "-"})`,
+              subLabel: getPlmSession(log.session.number)?.activityName ?? "",
               sessionNumber: log.session.number,
               unitNumber: log.session.unit.number,
               caption: raw.caption || "Activity Proof",
@@ -112,6 +135,18 @@ export async function GET(req: Request) {
     }
 
     const signedSopCount = sessions.filter((s) => Boolean(s.sopRecord?.signedOffAt)).length;
+    const executedSessionsCount = sessions.filter((s) => {
+      const sLogs = activityLogs.filter((l) => l.sessionId === s.id);
+      const activeCnt = sLogs.filter((l) => l.activityDone || l.submittedAt).length;
+      const fPhotoCnt = Array.isArray(s.sopRecord?.facultyPhotos) ? s.sopRecord!.facultyPhotos.length : 0;
+      return (s.sopRecord?.attendedCount ?? activeCnt) > 0 || fPhotoCnt > 0 || Boolean(s.sopRecord?.signedOffAt);
+    }).length;
+    const totalAttendanceSum = sessions.reduce((sum, s) => {
+      const activeCnt = activityLogs.filter(
+        (l) => l.sessionId === s.id && (l.activityDone || l.submittedAt),
+      ).length;
+      return sum + (s.sopRecord?.attendedCount ?? activeCnt);
+    }, 0);
     const completedPracticalCount = practicalSubs.filter(
       (p) => p.status === "SUBMITTED" || p.status === "REVIEWED" || Boolean(p.submittedAt),
     ).length;
@@ -124,28 +159,31 @@ export async function GET(req: Request) {
           : unitFilter
             ? `Unit ${unitFilter} Scope`
             : "All Units (S1-S45)"
-      } | Evidence of Execution, Activities, Practicals & Student Proofs`,
+      } | Evidence of Execution, Attendance, Practicals & Classroom Photos`,
       `${allPhotos.length} Photos`,
     );
 
     pdf.drawKeyValueGrid([
       ["Enrolled Students", `${students.length} Students`],
-      ["Sessions Tracked", `${sessions.length} Sessions (${signedSopCount} SOPs signed off)`],
-      ["Student Activity Proofs", `${totalParticipatedLogs} verified logs · ${allPhotos.length} photo proofs`],
-      ["Practicals Completed", `${completedPracticalCount} practical submissions recorded`],
+      ["Activities Executed", `${executedSessionsCount} / ${sessions.length} Sessions (${signedSopCount} SOPs signed)`],
+      ["Total Participated / Attended", `${totalAttendanceSum} attendance entries | ${totalParticipatedLogs} online logs`],
+      ["Classroom Photos & Practicals", `${allPhotos.length} activity photos | ${completedPracticalCount} practicals completed`],
     ]);
 
     // SECTION 1: Session-wise Active Participation & SOP Proof
-    pdf.drawSectionHeader("1. Session-by-Session PLM Activity Participation & SOP Summary");
+    pdf.drawSectionHeader("1. Session-by-Session Execution, Attendance & Classroom Photos");
     for (const sess of sessions) {
       const sLogs = activityLogs.filter((l) => l.sessionId === sess.id);
-      const activeCnt = sLogs.filter(
+      const onlineActive = sLogs.filter(
         (l) => l.activityDone || l.submittedAt || (Array.isArray(l.photoProofs) && l.photoProofs.length > 0),
       ).length;
-      const photoCnt = sLogs.reduce(
+      const attended = sess.sopRecord?.attendedCount ?? onlineActive;
+      const facultyPhotoCnt = Array.isArray(sess.sopRecord?.facultyPhotos) ? sess.sopRecord!.facultyPhotos.length : 0;
+      const legacyPhotoCnt = sLogs.reduce(
         (acc, l) => acc + (Array.isArray(l.photoProofs) ? l.photoProofs.length : 0),
         0,
       );
+      const photoCnt = facultyPhotoCnt + legacyPhotoCnt;
       const plm = getPlmSession(sess.number);
       const sopRec = sess.sopRecord;
       const sopDone = sopRec
@@ -154,7 +192,7 @@ export async function GET(req: Request) {
           Object.values((sopRec.postChecks as Record<string, boolean>) ?? {}).filter(Boolean).length
         : 0;
 
-      const text = `U${sess.unit.number} S${sess.number}: ${plm?.activityName ?? sess.title} | Active: ${activeCnt}/${students.length} | Photos: ${photoCnt} | SOP: ${
+      const text = `U${sess.unit.number} S${sess.number}: ${plm?.activityName ?? sess.title} | Attended: ${attended} (Portal: ${onlineActive}) | Photos: ${photoCnt} | SOP: ${
         sopRec?.signedOffAt ? "Signed" : `${sopDone}/31`
       }${sopRec ? ` (${sopRec.totalScore}/20)` : ""}`;
       const lines = wrapPdfLines(text, pdf.regular, 8, CONTENT_WIDTH - 12);
@@ -167,7 +205,10 @@ export async function GET(req: Request) {
         height: rowH,
         borderWidth: 0.4,
         borderColor: rgb(0.86, 0.88, 0.92),
-        color: activeCnt > 0 ? rgb(0.96, 0.99, 0.97) : rgb(0.99, 0.99, 1),
+        color:
+          (sess.sopRecord?.attendedCount ?? onlineActive) > 0 || photoCnt > 0
+            ? rgb(0.96, 0.99, 0.97)
+            : rgb(0.99, 0.99, 1),
       });
       lines.forEach((l, idx) => {
         pdf.page.drawText(l, {
@@ -245,8 +286,8 @@ export async function GET(req: Request) {
       pdf.newPage();
       pdf.drawSectionHeader(
         photosForPdf.length < allPhotos.length
-          ? `3. Student Photo Proofs (Showing ${photosForPdf.length} of ${allPhotos.length} - filter by Unit/Session for all)`
-          : `3. Student Classroom Activity Photo Proofs (${allPhotos.length} Photos)`,
+          ? `3. Classroom Photo Proofs (Showing ${photosForPdf.length} of ${allPhotos.length} - filter by Unit/Session for all)`
+          : `3. Classroom Activity Photo Proofs (${allPhotos.length} Photos)`,
       );
 
       const colW = (CONTENT_WIDTH - 12) / 2;
@@ -299,17 +340,14 @@ export async function GET(req: Request) {
             }
           }
 
-          pdf.page.drawText(
-            cleanPdfText(`U${item.unitNumber} S${item.sessionNumber} | ${item.studentName} (${item.rollNo})`).slice(0, 46),
-            {
-              x: x + 8,
-              y: topY - 154,
-              size: 8,
-              font: pdf.bold,
-              color: rgb(0.14, 0.18, 0.36),
-            },
-          );
-          pdf.page.drawText(cleanPdfText(item.caption).slice(0, 50), {
+          pdf.page.drawText(cleanPdfText(item.label).slice(0, 50), {
+            x: x + 8,
+            y: topY - 154,
+            size: 8,
+            font: pdf.bold,
+            color: rgb(0.14, 0.18, 0.36),
+          });
+          pdf.page.drawText(cleanPdfText(item.caption || item.subLabel).slice(0, 52), {
             x: x + 8,
             y: topY - 168,
             size: 7.8,
@@ -317,7 +355,11 @@ export async function GET(req: Request) {
             color: rgb(0.25, 0.28, 0.35),
           });
           pdf.page.drawText(
-            cleanPdfText(item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : ""),
+            cleanPdfText(
+              `${item.subLabel ? `${item.subLabel.slice(0, 34)} | ` : ""}${
+                item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() || item.uploadedAt : ""
+              }`,
+            ).slice(0, 56),
             {
               x: x + 8,
               y: topY - 181,
