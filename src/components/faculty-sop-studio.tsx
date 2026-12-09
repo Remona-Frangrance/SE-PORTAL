@@ -319,15 +319,16 @@ export function FacultySopStudio({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/api/faculty/sop-pdf?sessionId=${activeSession.id}&preview=1`}
+            <a
+              href={`/api/faculty/sop-pdf?sessionId=${activeSession.id}&preview=1&v=${encodeURIComponent(saved?.updatedAt ?? "latest")}`}
               target="_blank"
+              rel="noreferrer"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
             >
               <FileText className="h-4 w-4" /> Preview SOP PDF
-            </Link>
+            </a>
             <a
-              href={`/api/faculty/sop-pdf?sessionId=${activeSession.id}`}
+              href={`/api/faculty/sop-pdf?sessionId=${activeSession.id}&v=${encodeURIComponent(saved?.updatedAt ?? "latest")}`}
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-slate-800"
             >
               <Download className="h-4 w-4" /> Download SOP PDF
@@ -673,7 +674,7 @@ export function FacultySopStudio({
           </div>
 
           <a
-            href={`/api/faculty/sop-pdf?sessionId=${activeSession.id}`}
+            href={`/api/faculty/sop-pdf?sessionId=${activeSession.id}&v=${encodeURIComponent(saved?.updatedAt ?? "latest")}`}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700"
           >
             <Download className="h-4 w-4" /> Download Official {tpl.sopCode} PDF

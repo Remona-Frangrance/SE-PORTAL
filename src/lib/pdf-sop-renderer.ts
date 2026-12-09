@@ -373,19 +373,25 @@ export async function renderOfficialSessionSopPdf(
     tpl.postItems.filter((i) => state.postChecks[i.id]).length;
   const totalCount = tpl.preItems.length + tpl.procedureItems.length + tpl.postItems.length;
 
+  const pills = [
+    { text: tpl.sessionType, bg: GREEN_BG, fg: GREEN_FG },
+    { text: tpl.coCode, bg: BLUE_BG, fg: NAVY },
+    { text: "120 min (2 x 60)", bg: BLUE_BG, fg: NAVY },
+    {
+      text: `Done: ${doneCount}/${totalCount} | Proofs: ${state.participatedStudents}/${state.totalStudents} (${state.totalPhotos} photos)`,
+      bg: doneCount === totalCount ? GREEN_BG : SHADE,
+      fg: doneCount === totalCount ? GREEN_FG : NAVY,
+    },
+  ];
   let px = M;
-  px = drawPill(sop.page, px, sop.y, tpl.sessionType, sop.bold, GREEN_BG, GREEN_FG);
-  px = drawPill(sop.page, px, sop.y, tpl.coCode, sop.bold, BLUE_BG, NAVY);
-  px = drawPill(sop.page, px, sop.y, "120 min (2 x 60)", sop.bold, BLUE_BG, NAVY);
-  drawPill(
-    sop.page,
-    px,
-    sop.y,
-    `Done: ${doneCount}/${totalCount} | Proofs: ${state.participatedStudents}/${state.totalStudents} (${state.totalPhotos} photos)`,
-    sop.bold,
-    doneCount === totalCount ? GREEN_BG : SHADE,
-    doneCount === totalCount ? GREEN_FG : NAVY,
-  );
+  for (const p of pills) {
+    const pw = sop.bold.widthOfTextAtSize(cleanPdfText(p.text), 8.2) + 16;
+    if (px > M && px + pw > M + CW) {
+      px = M;
+      sop.y -= 20;
+    }
+    px = drawPill(sop.page, px, sop.y, p.text, sop.bold, p.bg, p.fg);
+  }
   sop.y -= 24;
 
   // 4-Column Master Metadata Table

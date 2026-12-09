@@ -104,7 +104,14 @@ export class PdfWriter {
   }
 
   drawBanner(title: string, subtitle: string, badge: string) {
-    const h = 58;
+    const cleanBadge = cleanPdfText(badge);
+    const bw = cleanBadge ? Math.max(84, this.bold.widthOfTextAtSize(cleanBadge, 9.2) + 18) : 0;
+    const textMaxW = CONTENT_WIDTH - 24 - (bw > 0 ? bw + 14 : 0);
+
+    const titleLines = wrapPdfLines(title, this.bold, 12, textMaxW);
+    const subLines = wrapPdfLines(subtitle, this.regular, 8.2, textMaxW);
+    const h = Math.max(58, titleLines.length * 15 + subLines.length * 11 + 22);
+
     this.ensureSpace(h + 8);
     this.page.drawRectangle({
       x: MARGIN,
@@ -113,33 +120,45 @@ export class PdfWriter {
       height: h,
       color: rgb(0.14, 0.18, 0.36),
     });
-    this.page.drawText(cleanPdfText(title), {
-      x: MARGIN + 12,
-      y: this.y - 22,
-      size: 13,
-      font: this.bold,
-      color: rgb(1, 1, 1),
-    });
-    this.page.drawText(cleanPdfText(subtitle), {
-      x: MARGIN + 12,
-      y: this.y - 40,
-      size: 8.5,
-      font: this.regular,
-      color: rgb(0.84, 0.88, 0.98),
-    });
-    if (badge) {
-      const bw = Math.max(85, this.bold.widthOfTextAtSize(cleanPdfText(badge), 9.5) + 18);
+
+    let curY = this.y - 20;
+    for (const line of titleLines) {
+      this.page.drawText(line, {
+        x: MARGIN + 12,
+        y: curY,
+        size: 12,
+        font: this.bold,
+        color: rgb(1, 1, 1),
+      });
+      curY -= 15;
+    }
+    curY -= 2;
+    for (const line of subLines) {
+      this.page.drawText(line, {
+        x: MARGIN + 12,
+        y: curY,
+        size: 8.2,
+        font: this.regular,
+        color: rgb(0.84, 0.88, 0.98),
+      });
+      curY -= 11;
+    }
+
+    if (cleanBadge) {
+      const boxH = 24;
+      const boxY = this.y - h / 2 - boxH / 2;
       this.page.drawRectangle({
         x: MARGIN + CONTENT_WIDTH - bw - 10,
-        y: this.y - 42,
+        y: boxY,
         width: bw,
-        height: 24,
+        height: boxH,
         color: rgb(0.95, 0.96, 1),
       });
-      this.page.drawText(cleanPdfText(badge), {
-        x: MARGIN + CONTENT_WIDTH - bw - 2,
-        y: this.y - 33,
-        size: 9.5,
+      const tw = this.bold.widthOfTextAtSize(cleanBadge, 9.2);
+      this.page.drawText(cleanBadge, {
+        x: MARGIN + CONTENT_WIDTH - bw - 10 + (bw - tw) / 2,
+        y: boxY + 8.5,
+        size: 9.2,
         font: this.bold,
         color: rgb(0.14, 0.18, 0.36),
       });
