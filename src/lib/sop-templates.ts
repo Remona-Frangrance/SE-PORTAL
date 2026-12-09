@@ -1,4 +1,11 @@
-import { getPlmSession, PLM_SESSIONS } from "./plm-activities";
+import {
+  CLASS_OBSERVATION_ITEMS,
+  EHM_ACTIVITIES,
+  getPlmSession,
+  PLM_SESSIONS,
+  PLM_SPECIAL_PLANS,
+  TEACHING_TECHNIQUES,
+} from "./plm-activities";
 
 export interface SopChecklistItem {
   id: string;
@@ -41,18 +48,9 @@ export const SOP_POST_SESSION_ITEMS: SopChecklistItem[] = [
   { id: "post_next_1", phase: "Before next session", text: "Prepare 5-minute recap hook answering today's top Muddiest Point and update next session's props." },
 ];
 
-export const SOP_OBSERVATION_CRITERIA: SopObservationCriterion[] = [
-  { id: "obs_1", label: "Hook grabbed attention in first 5 min (Predict step started cleanly)" },
-  { id: "obs_2", label: "Previous session linked in 3 min (bridged Muddiest Point / recap)" },
-  { id: "obs_3", label: "Concept demo worked live without avoidable delay" },
-  { id: "obs_4", label: "Guided practice held students' attention & surfaced misconceptions" },
-  { id: "obs_5", label: "Hands-on classroom / portal activity ran smoothly on schedule" },
-  { id: "obs_6", label: "Every team produced the visible output & captured photo / portal proof" },
-  { id: "obs_7", label: "Questioning reached silent & back-row students (Cold-Call / Think-Pair)" },
-  { id: "obs_8", label: "Board plan & visual models remained clear, structured and readable" },
-  { id: "obs_9", label: "Timing stayed on plan (hour break, show & share, exit ticket completed)" },
-  { id: "obs_10", label: "Exit tickets & student feedback collected and checked before dismissal" },
-];
+export const SOP_OBSERVATION_CRITERIA: SopObservationCriterion[] = CLASS_OBSERVATION_ITEMS.map(
+  (label, idx) => ({ id: `obs_${idx + 1}`, label }),
+);
 
 export interface SessionSopTemplate {
   sessionNumber: number;
@@ -166,5 +164,152 @@ export function buildSessionSopTemplate(sessionNumber: number): SessionSopTempla
     procedureItems,
     postItems: SOP_POST_SESSION_ITEMS,
     observationCriteria: SOP_OBSERVATION_CRITERIA,
+  };
+}
+
+const CO_DESCRIPTIONS: Record<string, string> = {
+  CO1: "Understand software engineering fundamentals, software characteristics, process models and agile methodologies.",
+  CO2: "Perform requirements engineering, elicitation, feasibility study and prepare IEEE-standard SRS documentation.",
+  CO3: "Apply software design principles, architectural styles, user interface design and UML modelling diagrams.",
+  CO4: "Execute software coding standards, unit/integration/system/acceptance testing techniques and debugging strategies.",
+  CO5: "Estimate software projects, schedule WBS/CPM networks, manage risks, assure software quality (SQA/ISO/CMMI) and plan maintenance.",
+};
+
+const TAG_MEANINGS: Record<string, string> = {
+  "ATP-1": "Industry-aligned technical skills & modern software engineering workflows",
+  "ATP-2": "Outcome-driven learning & 100% conceptual clarity for university examinations",
+  "ATP-3": "100% willingness to attend classes through engaging, skillful activities",
+  "ATP-4": "Portfolio-ready mini-project & GitHub deliverables",
+  "ATP-5A": "Peer-assisted support targeting 100% batch pass rate",
+  "ATP-5B": "Communication, demo confidence and viva readiness",
+  "ATP-5D": "Peer critique, rubric evaluation & constructive feedback",
+  "ATP-5E": "Active digital portal tracking & leaderboard gamification",
+  "ATP-6": "Real-world stakeholder & team communication discipline",
+  "TPA-02": "Team-based collaborative engineering & design review",
+  "TPA-03": "Oral pitch, presentation & defence skills",
+  "TPA-04": "Structured questioning & client interviewing",
+  "TPA-05": "Gallery showcase & structured rubric peer review",
+  "TPA-06": "Agile sprint & Kanban task-board workflow simulation",
+  "TPA-09": "Quantitative estimation, calculation Poker & matrix analysis",
+  "TPA-16": "Visual classification & concept-mapping challenge",
+  "TPA-19": "Real-world software failure & architectural case study analysis",
+  "TPA-20": "Structured courtroom / role-play simulation",
+  "7M-1": "Analytical & quantitative decision-making under constraints",
+  "7M-2": "Design resilience, security & edge-case threat thinking",
+  "7M-4": "Tool fluency (Draw.io, Jira/Trello, VS Code, Portal)",
+  "7M-5": "System-level architectural & quality trade-off reasoning",
+  "7M-7": "Team collaboration, empathy & leadership rotation",
+};
+
+export interface RichSopData {
+  template: SessionSopTemplate;
+  coDescription: string;
+  creativeHomework: string;
+  openBookQuestion: string;
+  freeLinks: { label: string; url: string }[];
+  poe: {
+    predictQuestion: string;
+    predictOptions: string[];
+    observeTitle: string;
+    observeExperiment: string;
+    observePoints: string[];
+    explainSummary: string;
+    explainRule: string;
+  };
+  specialRunSheet: (typeof PLM_SPECIAL_PLANS)[number] | null;
+  ehmDetail: (typeof EHM_ACTIVITIES)[number] | null;
+  hour1Parts: string[];
+  hour2Parts: string[];
+  boardPoints: string[];
+  liveReferenceCode: string;
+  techniques: Array<{ name: string; time: string; steps: string; mistake: string }>;
+  institutionalRows: Array<{ tag: string; meaning: string; delivery: string }>;
+}
+
+export function getRichSopDocumentData(sessionNumber: number): RichSopData {
+  const plan = getPlmSession(sessionNumber) ?? PLM_SESSIONS[0];
+  const template = buildSessionSopTemplate(sessionNumber);
+  const specialRunSheet = PLM_SPECIAL_PLANS.find((s) => s.sessionNumber === sessionNumber) ?? null;
+  const ehmDetail = EHM_ACTIVITIES.find((e) => e.tag === plan.ehmTag || e.session === sessionNumber) ?? null;
+
+  const hour1Parts = plan.hour1.split("\n").map((s) => s.trim()).filter(Boolean);
+  const hour2Parts = plan.hour2.split("\n").map((s) => s.trim()).filter(Boolean);
+
+  const boardPoints = [
+    `Topic Anchor (${plan.coCode}): ${plan.topic}`,
+    `Learning Goal: ${plan.learningOutcome}`,
+    `POE Predict Prompt: ${plan.poe.predictQuestion}`,
+    ...(plan.poe.observePoints.slice(0, 2)),
+    `Core Rule: ${plan.poe.explainRule}`,
+  ].slice(0, 5);
+
+  const liveReferenceCode = [
+    `// Session ${sessionNumber}: ${plan.poe.observeTitle}`,
+    `// Mode: ${plan.sessionType} | Activity: ${plan.activityName}`,
+    ``,
+    `1. PREDICT  -> ${plan.poe.predictQuestion}`,
+    `2. OBSERVE  -> ${plan.poe.observeExperiment}`,
+    ...plan.poe.observePoints.map((pt, i) => `   Step ${i + 1}: ${pt}`),
+    `3. EXPLAIN  -> ${plan.poe.explainRule}`,
+    `   Summary: ${plan.poe.explainSummary}`,
+  ].join("\n");
+
+  const matchedTechs = TEACHING_TECHNIQUES.filter((t) => {
+    const desc = `${plan.activityName} ${plan.activityDescription} ${specialRunSheet?.method ?? ""}`.toLowerCase();
+    if (desc.includes("sort") || desc.includes("hook")) return t.name.includes("Hook") || t.name.includes("Predict");
+    if (desc.includes("court") || desc.includes("debate") || desc.includes("role")) return t.name.includes("Role") || t.name.includes("Debate");
+    if (desc.includes("bug") || desc.includes("defect") || desc.includes("red pen")) return t.name.includes("Bug Hunt");
+    if (desc.includes("sprint") || desc.includes("auction")) return t.name.includes("Sprint");
+    return false;
+  });
+
+  const techniques = [
+    ...(matchedTechs.length > 0 ? matchedTechs : [TEACHING_TECHNIQUES[1]]),
+    TEACHING_TECHNIQUES[3],
+    TEACHING_TECHNIQUES[14],
+  ]
+    .filter((t, idx, arr) => arr.findIndex((x) => x.name === t.name) === idx)
+    .slice(0, 3);
+
+  const rawTags = [
+    ...plan.atpTags.split(","),
+    ...plan.tpaTags.split(","),
+    ...plan.sevenMTags.split(","),
+    plan.alaTag !== "-" ? plan.alaTag : "",
+    plan.spTags !== "-" ? plan.spTags : "",
+    plan.ehmTag !== "-" ? plan.ehmTag : "",
+  ]
+    .map((s) => s.trim())
+    .filter((s) => s && s !== "-");
+
+  const institutionalRows = rawTags.slice(0, 6).map((tag) => ({
+    tag,
+    meaning:
+      TAG_MEANINGS[tag] ??
+      (tag.startsWith("EHM") && ehmDetail
+        ? `${ehmDetail.title} (${ehmDetail.skill})`
+        : tag.startsWith("ALA")
+          ? "Active Learning Assignment milestone & deliverable showcase"
+          : tag.startsWith("SP")
+            ? "Student Portfolio / SE Portal verifiable skill artefact"
+            : "Institutional Outcome-Based PLM Target"),
+    delivery: `${plan.activityName} -> ${plan.studentOutput}`,
+  }));
+
+  return {
+    template,
+    coDescription: CO_DESCRIPTIONS[plan.coCode] ?? CO_DESCRIPTIONS.CO1,
+    creativeHomework: plan.creativeHomework,
+    openBookQuestion: plan.openBookQuestion,
+    freeLinks: plan.freeLinks,
+    poe: plan.poe,
+    specialRunSheet,
+    ehmDetail,
+    hour1Parts,
+    hour2Parts,
+    boardPoints,
+    liveReferenceCode,
+    techniques,
+    institutionalRows,
   };
 }
