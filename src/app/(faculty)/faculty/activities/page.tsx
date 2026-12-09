@@ -34,7 +34,7 @@ export default async function FacultyActivitiesHub({
         ...(unitFilter ? { session: { unit: { number: unitFilter } } } : {}),
       },
       orderBy: [{ updatedAt: "desc" }],
-      take: 150,
+      take: 500,
       include: {
         student: { select: { name: true, rollNo: true, email: true } },
         session: { select: { number: true, title: true, unit: { select: { number: true } } } },
@@ -168,103 +168,190 @@ export default async function FacultyActivitiesHub({
             </div>
           ) : (
             <div className="space-y-4">
-              {logs.map((l) => {
-                const plm = getPlmSession(l.session.number);
-                return (
-                  <div key={l.id} className="rounded-xl border border-line bg-surface p-5 space-y-3 text-xs">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-indigo-500/15 px-2 py-0.5 font-semibold text-indigo-700 dark:text-indigo-300">
-                            Unit {l.session.unit.number} · Session {l.session.number}
+              {(() => {
+                type LogRow = (typeof logs)[number];
+                const byStudent = new Map<
+                  string,
+                  {
+                    student: LogRow["student"];
+                    logs: LogRow[];
+                  }
+                >();
+                for (const l of logs) {
+                  const g = byStudent.get(l.studentId);
+                  if (g) g.logs.push(l);
+                  else byStudent.set(l.studentId, { student: l.student, logs: [l] });
+                }
+
+                return Array.from(byStudent.entries()).map(([studentId, group]) => {
+                  const sorted = [...group.logs].sort((a, b) => a.session.number - b.session.number);
+                  const verifiedSessions = sorted.filter((x) => Boolean(x.submittedAt || x.activityDone)).length;
+                  const totalMistakes = sorted.reduce(
+                    (acc, x) => acc + (Array.isArray(x.mistakes) ? x.mistakes.length : 0),
+                    0,
+                  );
+                  const ratedLogs = sorted.filter((x) => x.feedbackRating !== null);
+                  const studentAvg = ratedLogs.length
+                    ? (ratedLogs.reduce((s, r) => s + (r.feedbackRating ?? 0), 0) / ratedLogs.length).toFixed(1)
+                    : null;
+                  const latestMuddy = sorted.find((x) => Boolean(x.muddiestPoint))?.muddiestPoint;
+
+                  return (
+                    <div key={studentId} className="rounded-2xl border border-line bg-surface p-5 space-y-3 shadow-sm">
+                      {/* Single Student Summary Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-base font-bold text-ink">{group.student.name}</span>
+                            <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                              {group.student.rollNo ?? group.student.email}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {sorted.length} session{sorted.length === 1 ? "" : "s"} recorded
+                            {latestMuddy ? ` · Top Muddiest Point: "${latestMuddy}"` : ""}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                          <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-emerald-700 dark:text-emerald-300">
+                            {verifiedSessions} Verified ✓
                           </span>
-                          <span className="font-bold text-sm text-ink">
-                            {l.student.name} ({l.student.rollNo ?? l.student.email})
-                          </span>
-                          {l.activityDone && (
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                              <CheckCircle2 className="h-3 w-3" /> Activity Verified
+                          {totalMistakes > 0 && (
+                            <span className="rounded-full bg-rose-500/15 px-3 py-1 text-rose-700 dark:text-rose-300">
+                              {totalMistakes} Mistakes Logged
                             </span>
                           )}
-                          {Array.isArray(l.mistakes) && l.mistakes.length > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-700 dark:text-rose-300">
-                              {l.mistakes.length} Mistakes Logged
+                          {studentAvg && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 text-amber-700 dark:text-amber-300">
+                              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" /> {studentAvg}/5
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-muted">
-                          {plm?.activityName ?? l.session.title}
-                          {l.submittedAt ? ` · Submitted ${l.submittedAt.toLocaleString()}` : ""}
-                        </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {l.confidence && (
-                          <span className="rounded bg-bg px-2.5 py-1 font-medium text-ink border border-line">
-                            Confidence: {l.confidence}
-                          </span>
-                        )}
-                        {l.feedbackRating && (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-300">
-                            <Star className="h-3 w-3 fill-amber-500 text-amber-500" /> {l.feedbackRating}/5
-                          </span>
-                        )}
-                      </div>
-                    </div>
 
-                    {/* Predict -> Observe -> Explain Trace */}
-                    <div className="grid gap-3 md:grid-cols-3">
-                      <div className="rounded-lg border border-line bg-bg p-3">
-                        <p className="font-semibold text-indigo-600 dark:text-indigo-400">1. Prediction</p>
-                        <p className="mt-1 text-ink whitespace-pre-line">{l.prediction || "Not submitted yet"}</p>
+                      {/* All Sessions for This Student as Compact Badges */}
+                      <div className="flex flex-wrap gap-2">
+                        {sorted.map((sLog) => {
+                          const mCount = Array.isArray(sLog.mistakes) ? sLog.mistakes.length : 0;
+                          const done = Boolean(sLog.submittedAt || sLog.activityDone);
+                          return (
+                            <span
+                              key={sLog.id}
+                              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                                done
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                                  : "border-indigo-200 bg-indigo-50/70 text-indigo-900"
+                              }`}
+                            >
+                              <strong>S{sLog.session.number}</strong>
+                              <span>{done ? "✓" : "In Progress"}</span>
+                              {sLog.feedbackRating ? <span>· {sLog.feedbackRating}★</span> : null}
+                              {mCount > 0 ? (
+                                <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                  {mCount} err
+                                </span>
+                              ) : null}
+                              {sLog.facultyRemark ? (
+                                <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                  Reviewed
+                                </span>
+                              ) : null}
+                            </span>
+                          );
+                        })}
                       </div>
-                      <div className="rounded-lg border border-line bg-bg p-3">
-                        <p className="font-semibold text-emerald-600 dark:text-emerald-400">2. Observation</p>
-                        <p className="mt-1 text-ink whitespace-pre-line">{l.observation || "Not submitted yet"}</p>
-                      </div>
-                      <div className="rounded-lg border border-line bg-bg p-3">
-                        <p className="font-semibold text-violet-600 dark:text-violet-400">3. Explanation</p>
-                        <p className="mt-1 text-ink whitespace-pre-line">{l.explanation || "Not submitted yet"}</p>
-                      </div>
-                    </div>
 
-                    {(l.feedbackText || l.muddiestPoint || l.evidenceUrl) && (
-                      <div className="grid gap-3 md:grid-cols-2 rounded-lg border border-line bg-bg p-3">
-                        <div>
-                          <p className="font-semibold text-ink">Student Takeaway &amp; Feedback:</p>
-                          <p className="text-muted whitespace-pre-line">{l.feedbackText || "—"}</p>
-                          {l.evidenceUrl && (
-                            <a href={l.evidenceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand underline">
-                              Open Student Artifact Link ↗
-                            </a>
-                          )}
+                      {/* Collapsible Per-Session Trace & Faculty Remark Form */}
+                      <details className="rounded-xl border border-line bg-bg/70 p-3 text-xs">
+                        <summary className="cursor-pointer font-bold text-indigo-700 dark:text-indigo-300">
+                          Inspect Session Details &amp; Verify / Send Remarks ({sorted.length})
+                        </summary>
+                        <div className="mt-3 space-y-4">
+                          {sorted.map((l) => {
+                            const plm = getPlmSession(l.session.number);
+                            const mCount = Array.isArray(l.mistakes) ? l.mistakes.length : 0;
+                            return (
+                              <div key={l.id} className="rounded-xl border border-line bg-surface p-4 space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="font-bold text-ink">
+                                    Unit {l.session.unit.number} · Session {l.session.number}: {plm?.activityName ?? l.session.title}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    {l.confidence && (
+                                      <span className="rounded bg-bg px-2 py-0.5 border border-line font-semibold">
+                                        {l.confidence}
+                                      </span>
+                                    )}
+                                    {mCount > 0 && (
+                                      <span className="rounded bg-rose-100 px-2 py-0.5 font-bold text-rose-800">
+                                        {mCount} Mistakes
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {(l.prediction || l.observation || l.explanation) && (
+                                  <div className="grid gap-2 md:grid-cols-3">
+                                    <div className="rounded-lg border border-line bg-bg p-2.5">
+                                      <p className="font-semibold text-indigo-600">Prediction</p>
+                                      <p className="mt-0.5 text-ink">{l.prediction || "—"}</p>
+                                    </div>
+                                    <div className="rounded-lg border border-line bg-bg p-2.5">
+                                      <p className="font-semibold text-emerald-600">Observation</p>
+                                      <p className="mt-0.5 text-ink">{l.observation || "—"}</p>
+                                    </div>
+                                    <div className="rounded-lg border border-line bg-bg p-2.5">
+                                      <p className="font-semibold text-violet-600">Explanation</p>
+                                      <p className="mt-0.5 text-ink">{l.explanation || "—"}</p>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {(l.feedbackText || l.muddiestPoint || l.evidenceUrl) && (
+                                  <div className="grid gap-2 md:grid-cols-2 rounded-lg border border-line bg-bg p-2.5">
+                                    <div>
+                                      <strong className="text-ink">Feedback / Takeaway:</strong>{" "}
+                                      <span className="text-muted">{l.feedbackText || "—"}</span>
+                                      {l.evidenceUrl && (
+                                        <a href={l.evidenceUrl} target="_blank" rel="noreferrer" className="ml-2 font-semibold text-brand underline">
+                                          Artifact ↗
+                                        </a>
+                                      )}
+                                    </div>
+                                    <div>
+                                      <strong className="text-rose-600">Muddiest Point:</strong>{" "}
+                                      <span className="text-muted">{l.muddiestPoint || "—"}</span>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <ActionForm
+                                  action={reviewActivityEvidence}
+                                  successMessage="Remark saved & student notified!"
+                                  className="flex flex-wrap items-center gap-2 pt-2 border-t border-line"
+                                >
+                                  <input type="hidden" name="logId" value={l.id} />
+                                  <input
+                                    name="facultyRemark"
+                                    required
+                                    defaultValue={l.facultyRemark ?? ""}
+                                    placeholder={`Remark for S${l.session.number} (notifies student)...`}
+                                    className="input flex-1 text-xs"
+                                  />
+                                  <button type="submit" className="btn-ghost text-xs">
+                                    {l.facultyRemark ? "Update Remark" : "Verify & Send Remark"}
+                                  </button>
+                                </ActionForm>
+                              </div>
+                            );
+                          })}
                         </div>
-                        <div>
-                          <p className="font-semibold text-rose-600 dark:text-rose-400">Muddiest Point:</p>
-                          <p className="text-muted whitespace-pre-line">{l.muddiestPoint || "None reported"}</p>
-                        </div>
-                      </div>
-                    )}
-
-                    <ActionForm
-                      action={reviewActivityEvidence}
-                      successMessage="Remark saved & student notified!"
-                      className="flex flex-wrap items-center gap-2 pt-2 border-t border-line"
-                    >
-                      <input type="hidden" name="logId" value={l.id} />
-                      <input
-                        name="facultyRemark"
-                        required
-                        defaultValue={l.facultyRemark ?? ""}
-                        placeholder="Add faculty remark / verification note (notifies student)..."
-                        className="input flex-1 text-xs"
-                      />
-                      <button type="submit" className="btn-ghost text-xs">
-                        {l.facultyRemark ? "Update Remark" : "Verify & Send Remark"}
-                      </button>
-                    </ActionForm>
-                  </div>
-                );
-              })}
+                      </details>
+                    </div>
+                  );
+                });
+              })()}
             </div>
           )}
         </div>
