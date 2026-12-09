@@ -22,121 +22,76 @@ export interface DiagramWorkspaceState {
 }
 
 function defaultDiagramFor(pNum: number, toolType: string): DiagramWorkspaceState {
+  // Give 1/4 starter scaffold (first 2 nodes + 1 edge); student builds the remaining 3/4 diagram
   if (pNum === 1) {
     return {
       nodes: [
-        { id: "n1", x: 300, y: 150, label: "Software", kind: "box", color: "#4f46e5" },
-        { id: "n2", x: 90, y: 50, label: "Characteristics", kind: "oval", details: "Engineered, Doesn't wear out, Custom-built", color: "#059669" },
-        { id: "n3", x: 300, y: 290, label: "Types", kind: "box", color: "#7c3aed" },
-        { id: "n4", x: 520, y: 50, label: "Hardware & User", kind: "actor", color: "#d97706" },
-        { id: "n5", x: 90, y: 400, label: "System Software", kind: "box", details: "Windows, Linux, Drivers" },
-        { id: "n6", x: 300, y: 400, label: "Application Software", kind: "box", details: "ERP, Web/Mobile Apps" },
-        { id: "n7", x: 510, y: 400, label: "Development Tools", kind: "box", details: "VS Code, Git, JUnit" },
+        { id: "n1", x: 300, y: 120, label: "Software (Starter Center)", kind: "box", color: "#4f46e5" },
+        { id: "n2", x: 100, y: 270, label: "System Software (Example)", kind: "box", details: "Windows, Linux — Add Apps & Dev Tools!", color: "#059669" },
       ],
       edges: [
-        { id: "e1", from: "n1", to: "n2", label: "has" },
-        { id: "e2", from: "n1", to: "n3", label: "is classified into" },
-        { id: "e3", from: "n1", to: "n4", label: "used by / runs on" },
-        { id: "e4", from: "n3", to: "n5", label: "includes" },
-        { id: "e5", from: "n3", to: "n6", label: "includes" },
-        { id: "e6", from: "n3", to: "n7", label: "includes" },
-        { id: "e7", from: "n7", to: "n6", label: "is used to build", style: "dashed" },
+        { id: "e1", from: "n1", to: "n2", label: "is classified into" },
       ],
     };
   }
   if (pNum === 5) {
-    const phases = ["1. Planning", "2. Requirements", "3. Design", "4. Implementation", "5. Testing", "6. Deployment", "7. Maintenance"];
-    const nodes: DiagramNode[] = phases.map((label, i) => ({
-      id: `p${i + 1}`,
-      x: 40 + (i % 4) * 185,
-      y: i < 4 ? 70 : 230,
-      label,
-      kind: "box",
-      color: i % 2 === 0 ? "#2563eb" : "#4f46e5",
-    }));
-    const edges: DiagramEdge[] = phases.slice(0, -1).map((_, i) => ({ id: `pe${i}`, from: `p${i + 1}`, to: `p${i + 2}`, label: "next" }));
-    edges.push({ id: "fb", from: "p7", to: "p2", label: "feedback", style: "dashed" });
-    return { nodes, edges };
+    return {
+      nodes: [
+        { id: "p1", x: 60, y: 90, label: "1. Planning (Starter)", kind: "box", color: "#2563eb" },
+        { id: "p2", x: 260, y: 90, label: "2. Requirements (Starter)", kind: "box", color: "#4f46e5" },
+      ],
+      edges: [{ id: "pe0", from: "p1", to: "p2", label: "next" }],
+    };
   }
   if (pNum === 30 || toolType === "ER") {
     return {
       nodes: [
-        { id: "e1", x: 70, y: 70, label: "Student", kind: "entity", details: "*student_id, name, enrollment_no, email", color: "#0284c7" },
-        { id: "e2", x: 320, y: 70, label: "Enrolled In (N:1)", kind: "diamond", color: "#059669" },
-        { id: "e3", x: 540, y: 70, label: "Course", kind: "entity", details: "*course_id, title, credits", color: "#0284c7" },
-        { id: "e4", x: 70, y: 260, label: "Attendance", kind: "entity", details: "*att_id, date, status", color: "#0284c7" },
-        { id: "e5", x: 320, y: 260, label: "Marks", kind: "entity", details: "*mark_id, internal, external", color: "#0284c7" },
-        { id: "e6", x: 540, y: 260, label: "Faculty", kind: "entity", details: "*faculty_id, name, dept", color: "#0284c7" },
+        { id: "e1", x: 70, y: 90, label: "Student (Starter)", kind: "entity", details: "*student_id, name", color: "#0284c7" },
+        { id: "e2", x: 330, y: 90, label: "Enrolled In (Sample)", kind: "diamond", color: "#059669" },
       ],
       edges: [
         { id: "er1", from: "e1", to: "e2", label: "N" },
-        { id: "er2", from: "e2", to: "e3", label: "1" },
-        { id: "er3", from: "e1", to: "e4", label: "1 : N" },
-        { id: "er4", from: "e1", to: "e5", label: "1 : N" },
-        { id: "er5", from: "e6", to: "e3", label: "M : N" },
       ],
     };
   }
   if (toolType === "CLASS") {
     return {
       nodes: [
-        { id: "c1", x: 270, y: 30, label: "<<abstract>> Person", kind: "class", details: "-id: int\n-name: String\n+getProfile(): String", color: "#4f46e5" },
-        { id: "c2", x: 80, y: 200, label: "Student", kind: "class", details: "-rollNo: String\n+enroll(Course)\n+viewResult()", color: "#0284c7" },
-        { id: "c3", x: 450, y: 200, label: "Faculty", kind: "class", details: "-dept: String\n+markAttendance()\n+enterMarks()", color: "#0284c7" },
-        { id: "c4", x: 270, y: 360, label: "Course", kind: "class", details: "-code: String\n+getSubjects()", color: "#059669" },
+        { id: "c1", x: 270, y: 50, label: "<<abstract>> Person (Starter)", kind: "class", details: "-id: int\n-name: String", color: "#4f46e5" },
+        { id: "c2", x: 90, y: 220, label: "Student (Add Faculty & Course)", kind: "class", details: "-rollNo: String", color: "#0284c7" },
       ],
       edges: [
         { id: "ce1", from: "c2", to: "c1", label: "extends" },
-        { id: "ce2", from: "c3", to: "c1", label: "extends" },
-        { id: "ce3", from: "c2", to: "c4", label: "N enrolled 1" },
-        { id: "ce4", from: "c3", to: "c4", label: "1 teaches 0..*" },
       ],
     };
   }
   if (toolType === "UML") {
     return {
       nodes: [
-        { id: "a1", x: 40, y: 110, label: "Student", kind: "actor", color: "#d97706" },
-        { id: "a2", x: 40, y: 270, label: "Faculty", kind: "actor", color: "#d97706" },
-        { id: "u1", x: 280, y: 60, label: "UC-01 Login", kind: "oval", color: "#2563eb" },
-        { id: "u2", x: 280, y: 170, label: "UC-08 View Result", kind: "oval", color: "#2563eb" },
-        { id: "u3", x: 280, y: 280, label: "UC-03 Mark Attendance", kind: "oval", color: "#2563eb" },
-        { id: "u4", x: 520, y: 170, label: "UC-13 Download PDF", kind: "oval", color: "#059669" },
+        { id: "a1", x: 50, y: 120, label: "Student (Starter Actor)", kind: "actor", color: "#d97706" },
+        { id: "u1", x: 290, y: 120, label: "UC-01 Login (Add remaining UCs)", kind: "oval", color: "#2563eb" },
       ],
       edges: [
-        { id: "ue1", from: "a1", to: "u2", label: "uses" },
-        { id: "ue2", from: "a2", to: "u3", label: "uses" },
-        { id: "ue3", from: "u2", to: "u1", label: "<<include>>", style: "dashed" },
-        { id: "ue4", from: "u3", to: "u1", label: "<<include>>", style: "dashed" },
-        { id: "ue5", from: "u4", to: "u2", label: "<<extend>>", style: "dashed" },
+        { id: "ue1", from: "a1", to: "u1", label: "uses" },
       ],
     };
   }
   if (toolType === "CPM") {
     return {
       nodes: [
-        { id: "A", x: 50, y: 140, label: "A (3d)", kind: "oval", color: "#4f46e5" },
-        { id: "B", x: 220, y: 60, label: "B (5d)", kind: "oval", color: "#dc2626" },
-        { id: "C", x: 220, y: 230, label: "C (4d)", kind: "oval", color: "#0284c7" },
-        { id: "D", x: 400, y: 60, label: "D (6d)", kind: "oval", color: "#dc2626" },
-        { id: "E", x: 400, y: 230, label: "E (2d)", kind: "oval", color: "#0284c7" },
-        { id: "F", x: 570, y: 140, label: "F (4d)", kind: "oval", color: "#dc2626" },
+        { id: "A", x: 60, y: 140, label: "A (3d) Starter", kind: "oval", color: "#4f46e5" },
+        { id: "B", x: 240, y: 70, label: "B (5d) Starter", kind: "oval", color: "#dc2626" },
       ],
       edges: [
-        { id: "ab", from: "A", to: "B", label: "critical" },
-        { id: "ac", from: "A", to: "C", label: "" },
-        { id: "bd", from: "B", to: "D", label: "critical" },
-        { id: "ce", from: "C", to: "E", label: "" },
-        { id: "df", from: "D", to: "F", label: "critical" },
-        { id: "ef", from: "E", to: "F", label: "" },
+        { id: "ab", from: "A", to: "B", label: "depends" },
       ],
       cpmRows: [
         { act: "A", pred: "-", dur: 3, o: 2, m: 4, p: 8 },
         { act: "B", pred: "A", dur: 5, o: 2, m: 3, p: 4 },
-        { act: "C", pred: "A", dur: 4, o: 3, m: 5, p: 9 },
-        { act: "D", pred: "B", dur: 6, o: 4, m: 6, p: 10 },
-        { act: "E", pred: "C", dur: 2 },
-        { act: "F", pred: "D, E", dur: 4 },
+        { act: "C", pred: "A", dur: 0 },
+        { act: "D", pred: "B", dur: 0 },
+        { act: "E", pred: "C", dur: 0 },
+        { act: "F", pred: "D, E", dur: 0 },
       ],
       pertDeadline: 18,
     };
@@ -144,34 +99,21 @@ function defaultDiagramFor(pNum: number, toolType: string): DiagramWorkspaceStat
   if (toolType === "WBS") {
     return {
       nodes: [
-        { id: "w1", x: 270, y: 30, label: "1. Student Mgmt System", kind: "box", color: "#4f46e5" },
-        { id: "w2", x: 50, y: 150, label: "1.1 Requirements", kind: "box", color: "#059669" },
-        { id: "w3", x: 270, y: 150, label: "1.2 Attendance Module", kind: "box", color: "#059669" },
-        { id: "w4", x: 490, y: 150, label: "1.3 Fee & Results", kind: "box", color: "#059669" },
-        { id: "w5", x: 180, y: 290, label: "1.2.1 UI Design", kind: "note" },
-        { id: "w6", x: 350, y: 290, label: "1.2.2 Coding & Test", kind: "note" },
+        { id: "w1", x: 270, y: 40, label: "1. Student Mgmt System (Root)", kind: "box", color: "#4f46e5" },
+        { id: "w2", x: 90, y: 170, label: "1.1 Requirements (Add 1.2 & 1.3)", kind: "box", color: "#059669" },
       ],
       edges: [
         { id: "we1", from: "w1", to: "w2", label: "" },
-        { id: "we2", from: "w1", to: "w3", label: "" },
-        { id: "we3", from: "w1", to: "w4", label: "" },
-        { id: "we4", from: "w3", to: "w5", label: "" },
-        { id: "we5", from: "w3", to: "w6", label: "" },
       ],
     };
   }
   return {
     nodes: [
-      { id: "n1", x: 100, y: 100, label: "Start / Input", kind: "oval", color: "#059669" },
-      { id: "n2", x: 300, y: 100, label: "Core Process", kind: "box", color: "#4f46e5" },
-      { id: "n3", x: 500, y: 100, label: "Valid?", kind: "diamond", color: "#d97706" },
-      { id: "n4", x: 500, y: 260, label: "Output / Finish", kind: "oval", color: "#2563eb" },
+      { id: "n1", x: 100, y: 110, label: "Start / Input (Starter)", kind: "oval", color: "#059669" },
+      { id: "n2", x: 310, y: 110, label: "Step 1 (Add remaining flow)", kind: "box", color: "#4f46e5" },
     ],
     edges: [
-      { id: "e1", from: "n1", to: "n2", label: "step 1" },
-      { id: "e2", from: "n2", to: "n3", label: "check" },
-      { id: "e3", from: "n3", to: "n4", label: "Yes" },
-      { id: "e4", from: "n3", to: "n1", label: "No (loop)", style: "dashed" },
+      { id: "e1", from: "n1", to: "n2", label: "next" },
     ],
   };
 }

@@ -40,29 +40,26 @@ export interface GanttWorkspaceState {
 }
 
 function defaultKanban(): KanbanWorkspaceState {
+  // 1/4 Starter Scaffold: 2 worked sample cards + 6 student stories; days 0-2 charted
   return {
     cards: [
-      { id: "c1", code: "US-1", story: "As a member I can register and log in", owner: "Amit", points: 5, column: "DONE" },
-      { id: "c2", code: "US-2", story: "As a member I can search books by title", owner: "Neha", points: 8, column: "DONE" },
-      { id: "c3", code: "US-3", story: "As a librarian I can add a new book", owner: "Rahul", points: 5, column: "DOING" },
-      { id: "c4", code: "US-4", story: "As a librarian I can issue a book", owner: "Priya", points: 8, column: "DOING" },
-      { id: "c5", code: "US-5", story: "As a librarian I can return a book & calculate fine", owner: "Amit", points: 8, column: "TODO" },
-      { id: "c6", code: "US-6", story: "As a member I can view my issued books", owner: "Neha", points: 5, column: "TODO" },
-      { id: "c7", code: "US-7", story: "As an admin I can generate reports", owner: "Rahul", points: 8, column: "TODO" },
-      { id: "c8", code: "US-8", story: "As a user I can reset password", owner: "Priya", points: 3, column: "TODO" },
+      { id: "c1", code: "US-1", story: "Sample: As a member I can register & log in", owner: "Starter", points: 5, column: "DONE" },
+      { id: "c2", code: "US-2", story: "Sample: As a member I can search books", owner: "Starter", points: 8, column: "DOING" },
+      { id: "c3", code: "US-3", story: "Write & assign Story US-3...", owner: "", points: 5, column: "TODO" },
+      { id: "c4", code: "US-4", story: "Write & assign Story US-4...", owner: "", points: 5, column: "TODO" },
     ],
     burndown: [
-      { day: 0, ideal: 50, actual: 50, remark: "Sprint start" },
-      { day: 1, ideal: 45, actual: 50, remark: "No story finished" },
-      { day: 2, ideal: 40, actual: 46, remark: "" },
-      { day: 3, ideal: 35, actual: 42, remark: "" },
-      { day: 4, ideal: 30, actual: 42, remark: "Blocked on API" },
-      { day: 5, ideal: 25, actual: 35, remark: "" },
-      { day: 6, ideal: 20, actual: 30, remark: "" },
-      { day: 7, ideal: 15, actual: 28, remark: "" },
-      { day: 8, ideal: 10, actual: 20, remark: "Team catches up" },
-      { day: 9, ideal: 5, actual: 10, remark: "" },
-      { day: 10, ideal: 0, actual: 0, remark: "All stories done" },
+      { day: 0, ideal: 50, actual: 50, remark: "Sprint start (sample)" },
+      { day: 1, ideal: 45, actual: 50, remark: "Sample day 1" },
+      { day: 2, ideal: 40, actual: 45, remark: "Track day 2..10 yourself" },
+      { day: 3, ideal: 35, actual: 0, remark: "" },
+      { day: 4, ideal: 30, actual: 0, remark: "" },
+      { day: 5, ideal: 25, actual: 0, remark: "" },
+      { day: 6, ideal: 20, actual: 0, remark: "" },
+      { day: 7, ideal: 15, actual: 0, remark: "" },
+      { day: 8, ideal: 10, actual: 0, remark: "" },
+      { day: 9, ideal: 5, actual: 0, remark: "" },
+      { day: 10, ideal: 0, actual: 0, remark: "" },
     ],
   };
 }
@@ -277,43 +274,14 @@ export function KanbanStudio({
 }
 
 function defaultGantt(pNum: number): GanttWorkspaceState {
-  if (pNum === 60) {
-    return {
-      unitLabel: "Weeks",
-      tasks: [
-        { id: "g1", name: "Requirement gathering", owner: "Analyst", pred: "-", start: 1, duration: 2, plannedPct: 100, actualPct: 100 },
-        { id: "g2", name: "SRS and approval", owner: "Analyst", pred: "1", start: 3, duration: 1, plannedPct: 100, actualPct: 100 },
-        { id: "g3", name: "System design", owner: "Architect", pred: "2", start: 4, duration: 2, plannedPct: 100, actualPct: 100 },
-        { id: "g4", name: "Coding: Auth + Student", owner: "Dev 1", pred: "3", start: 6, duration: 2, plannedPct: 100, actualPct: 80 },
-        { id: "g5", name: "Coding: Attendance + Result", owner: "Dev 2", pred: "3", start: 7, duration: 3, plannedPct: 67, actualPct: 50 },
-        { id: "g6", name: "Coding: Fee + Reports", owner: "Dev 3", pred: "3", start: 8, duration: 3, plannedPct: 33, actualPct: 30 },
-        { id: "g7", name: "Integration & Testing", owner: "Tester", pred: "4,5,6", start: 11, duration: 3, plannedPct: 0, actualPct: 0 },
-        { id: "g8", name: "Deployment & training", owner: "Admin", pred: "7", start: 14, duration: 1, plannedPct: 0, actualPct: 0 },
-      ],
-    };
-  }
-  if (pNum === 63 || pNum === 65) {
-    return {
-      unitLabel: "Days",
-      tasks: [
-        { id: "g1", name: "Requirement Gathering", owner: "Analyst", pred: "-", start: 1, duration: 4, plannedPct: 100, actualPct: 100 },
-        { id: "g2", name: "UI/UX Design", owner: "Designer", pred: "1", start: 5, duration: 6, plannedPct: 100, actualPct: 100 },
-        { id: "g3", name: "Frontend Development", owner: "Dev 1", pred: "2", start: 11, duration: 12, plannedPct: 60, actualPct: 50 },
-        { id: "g4", name: "Backend / API Development", owner: "Dev 2", pred: "2", start: 11, duration: 12, plannedPct: 60, actualPct: 60 },
-        { id: "g5", name: "Integration", owner: "Team", pred: "3,4", start: 23, duration: 4, plannedPct: 0, actualPct: 0 },
-        { id: "g6", name: "Testing", owner: "QA", pred: "5", start: 27, duration: 6, plannedPct: 0, actualPct: 0 },
-        { id: "g7", name: "Deployment", owner: "Ops", pred: "6", start: 33, duration: 2, plannedPct: 0, actualPct: 0 },
-      ],
-    };
-  }
+  // 1/4 Starter Scaffold: 2 sample starter rows; student adds remaining schedule tasks
   return {
-    unitLabel: "Days",
+    unitLabel: pNum === 60 ? "Weeks" : "Days",
     tasks: [
-      { id: "g1", name: "Requirements Analysis", owner: "Analyst", pred: "-", start: 1, duration: 5, plannedPct: 100, actualPct: 100 },
-      { id: "g2", name: "Design", owner: "Architect", pred: "1", start: 6, duration: 7, plannedPct: 100, actualPct: 100 },
-      { id: "g3", name: "Coding", owner: "Developer", pred: "2", start: 13, duration: 10, plannedPct: 40, actualPct: 30 },
-      { id: "g4", name: "Testing", owner: "QA", pred: "3", start: 23, duration: 6, plannedPct: 0, actualPct: 0 },
-      { id: "g5", name: "Deployment", owner: "Ops", pred: "4", start: 29, duration: 2, plannedPct: 0, actualPct: 0 },
+      { id: "g1", name: "Requirement Gathering (Sample)", owner: "Analyst", pred: "-", start: 1, duration: 2, plannedPct: 100, actualPct: 100 },
+      { id: "g2", name: "SRS & Design (Sample)", owner: "Architect", pred: "1", start: 3, duration: 2, plannedPct: 50, actualPct: 50 },
+      { id: "g3", name: "Add Task 3...", owner: "", pred: "2", start: 5, duration: 3, plannedPct: 0, actualPct: 0 },
+      { id: "g4", name: "Add Task 4...", owner: "", pred: "3", start: 8, duration: 2, plannedPct: 0, actualPct: 0 },
     ],
   };
 }

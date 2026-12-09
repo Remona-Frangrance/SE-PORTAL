@@ -27,33 +27,32 @@ export interface TestWorkspaceState {
 }
 
 function defaultCode(pNum: number): CodeWorkspaceState {
+  // 1/4 Starter Scaffold: give original messy code + 1 example review item; student refactors & documents!
   if (pNum === 44) {
     return {
       originalCode: `public class a{public static void main(String[] x){int a=80,b=70,c=90;int t=a+b+c;double p=t/3;System.out.println(p);}}`,
-      refactoredCode: `/**\n * Calculates the average marks of a student.\n */\npublic class GradeCalculator {\n    private static final int SUBJECT_COUNT = 3;\n\n    public static double calculateAverage(int math, int science, int english) {\n        int total = math + science + english;\n        return (double) total / SUBJECT_COUNT;\n    }\n\n    public static void main(String[] args) {\n        System.out.println("Average marks = " + calculateAverage(80, 70, 90));\n    }\n}`,
-      documentation: "Refactored single-line class 'a' into GradeCalculator with PascalCase/camelCase identifiers, named constant SUBJECT_COUNT, Javadoc comments, and double division fix.",
+      refactoredCode: `/**\n * TODO: Refactor class 'a' with meaningful names, constants & double division.\n */\npublic class GradeCalculator {\n    // Write clean methods here...\n}`,
+      documentation: "",
       reviewComments: [
-        { line: "1", issue: "Meaningless identifiers a, b, c, t, p", severity: "Medium", fix: "Rename to GradeCalculator, math, science, english, total" },
-        { line: "1", issue: "Integer division t/3 truncates decimal", severity: "High", fix: "Cast total to (double) before dividing" },
+        { line: "1", issue: "Sample: Single-letter identifier 'a', 'b', 'c'", severity: "Medium", fix: "Rename meaningfully (add remaining issues below!)" },
       ],
     };
   }
   if (pNum === 45) {
     return {
       originalCode: `public class Avg {\n  static double f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) {\n      s = s + a[i];\n    }\n    return s / a.length;\n  }\n}`,
-      refactoredCode: `/** Utility to calculate average safely. */\npublic class Avg {\n    static double calculateAverage(int[] marks) {\n        if (marks.length == 0) return 0;\n        int sum = 0;\n        for (int m : marks) sum += m;\n        return (double) sum / marks.length;\n    }\n}`,
-      documentation: "Fixed off-by-one ArrayIndexOutOfBoundsException at i <= a.length, added empty array guard, and prevented integer truncation.",
+      refactoredCode: `public class Avg {\n    // TODO: Fix bounds bug, integer division & empty array guard\n}`,
+      documentation: "",
       reviewComments: [
-        { line: "4", issue: "Loop condition i <= a.length causes ArrayIndexOutOfBoundsException", severity: "Critical", fix: "Use i < a.length or enhanced for-loop" },
-        { line: "7", issue: "Integer division & zero-length crash", severity: "High", fix: "Cast to double and guard marks.length == 0" },
+        { line: "4", issue: "Sample: Loop i <= a.length overflows bounds", severity: "Critical", fix: "Use i < a.length (find more issues!)" },
       ],
     };
   }
   return {
     originalCode: `public class PrimeChecker {\n    static boolean isPrime(int n) {\n        if (n <= 1) return false;\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) return false;\n        }\n        return true;\n    }\n}`,
-    refactoredCode: `/** Checks whether a 32-bit integer is prime in O(sqrt(n)) time. */\npublic class PrimeChecker {\n    static boolean isPrime(int n) {\n        if (n <= 1) return false;\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) return false;\n        }\n        return true;\n    }\n}`,
-    documentation: "Program: PrimeChecker\nInput: 32-bit integer n\nLogic: Check divisibility from 2 to sqrt(n).\nOutput: Prime / Not Prime\nLimitations: No BigInteger CLI support.",
-    reviewComments: [{ line: "1", issue: "Add Javadoc for parameters and complexity", severity: "Low", fix: "Document @param n and O(sqrt(n))" }],
+    refactoredCode: `/** Add full Javadoc, edge-case guards & tests here */\npublic class PrimeChecker {\n}`,
+    documentation: "",
+    reviewComments: [{ line: "1", issue: "Sample: Missing Javadoc comments", severity: "Low", fix: "Document inputs, outputs & limits" }],
   };
 }
 
@@ -149,38 +148,29 @@ export function CodeStudio({
 }
 
 function defaultTesting(pNum: number): TestWorkspaceState {
-  const baseCases =
-    pNum === 50
-      ? [
-          { id: "TC-01", technique: "Valid EP (18..60)", description: "Valid middle age", input: "35", expected: "Accepted", actual: "Accepted", status: "Pass" as const },
-          { id: "TC-02", technique: "BVA (min-1)", description: "Below min 18", input: "17", expected: "Error: age >= 18", actual: "Error shown", status: "Pass" as const },
-          { id: "TC-03", technique: "BVA (min)", description: "Exact min 18", input: "18", expected: "Accepted", actual: "Accepted", status: "Pass" as const },
-          { id: "TC-04", technique: "BVA (max)", description: "Exact max 60", input: "60", expected: "Accepted", actual: "Accepted", status: "Pass" as const },
-          { id: "TC-05", technique: "BVA (max+1)", description: "Above max 60", input: "61", expected: "Error: age <= 60", actual: "Error shown", status: "Pass" as const },
-          { id: "TC-06", technique: "Invalid EP", description: "Non-numeric", input: "abc", expected: "Error: numbers only", actual: "Error shown", status: "Pass" as const },
-        ]
-      : [
-          { id: "TC-01", technique: "Positive", description: "Valid credentials / input", input: "admin / Admin@123", expected: "Login successful", actual: "Login successful", status: "Pass" as const },
-          { id: "TC-02", technique: "Negative", description: "Wrong password", input: "admin / wrong123", expected: "Invalid credentials", actual: "Error shown", status: "Pass" as const },
-          { id: "TC-03", technique: "Boundary", description: "Password 7 chars (<8)", input: "admin / Adm@123", expected: "Min 8 chars required", actual: "Error shown", status: "Pass" as const },
-          { id: "TC-04", technique: "Security", description: "SQL injection payload", input: "' OR '1'='1", expected: "Rejected safely", actual: "Rejected", status: "Pass" as const },
-          { id: "TC-05", technique: "Security", description: "5 failed attempts lock", input: "5 bad attempts", expected: "Account locked 15m", actual: "Not locked", status: "Fail" as const },
-        ];
+  // 1/4 Starter Scaffold: 2 sample rows; student completes TC-03..TC-06 & bug report fields!
+  const baseCases = [
+    { id: "TC-01", technique: pNum === 50 ? "Valid EP (Sample)" : "Positive (Sample)", description: "Valid baseline case", input: pNum === 50 ? "35" : "admin / Admin@123", expected: "Accepted", actual: "Accepted", status: "Pass" as const },
+    { id: "TC-02", technique: pNum === 50 ? "BVA min (Sample)" : "Negative (Sample)", description: pNum === 50 ? "Lower boundary 18" : "Wrong password", input: pNum === 50 ? "18" : "admin / wrong", expected: pNum === 50 ? "Accepted" : "Invalid login error", actual: "", status: "Pending" as const },
+    { id: "TC-03", technique: "", description: "Write BVA / Edge test #3...", input: "", expected: "", actual: "", status: "Pending" as const },
+    { id: "TC-04", technique: "", description: "Write BVA / Negative test #4...", input: "", expected: "", actual: "", status: "Pending" as const },
+    { id: "TC-05", technique: "", description: "Write Security / Invalid test #5...", input: "", expected: "", actual: "", status: "Pending" as const },
+  ];
 
   return {
     testCases: baseCases,
     bugReport: {
       bugId: pNum === 58 ? "BUG-058" : "BUG-001",
-      title: pNum === 58 ? "Order not created and amount debited when UPI payment succeeds" : "Protected dashboard accessible without login",
-      module: pNum === 58 ? "Checkout / Payment" : "Authentication",
-      environment: "Windows 11, Chrome 126, Test Server",
-      steps: "1. Navigate to target flow\n2. Perform trigger action\n3. Observe unexpected system state",
-      expected: pNum === 58 ? "Order confirmed & Paid once" : "Redirected to /login",
-      actual: pNum === 58 ? "Payment failed shown despite UPI SUCCESS (Txn TXN12345)" : "Dashboard data rendered unauthenticated",
-      severity: "Critical",
-      priority: pNum === 58 ? "Urgent" : "High",
+      title: "",
+      module: "",
+      environment: "Windows / Browser",
+      steps: "",
+      expected: "",
+      actual: "",
+      severity: "Major",
+      priority: "High",
       status: "New",
-      suggestedFix: pNum === 58 ? "Implement gateway webhook + idempotent reconciliation job." : "Enforce session middleware check before dashboard route.",
+      suggestedFix: "",
     },
   };
 }

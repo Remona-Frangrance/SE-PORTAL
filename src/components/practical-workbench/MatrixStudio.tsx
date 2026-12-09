@@ -17,48 +17,60 @@ export interface MatrixWorkspaceState {
 
 function defaultMatrixFromTemplate(pNum: number, tables?: ObservationTable[]): MatrixWorkspaceState {
   if (pNum === 61) {
+    // Give 1/4 starter scaffold (first 2 modules/rows pre-filled; remaining 3/4 empty for student)
     return {
       headers: ["Component", "Count", "Weight", "FP"],
       rows: [
         ["External Inputs (EI)", "10", "4", "40"],
-        ["External Outputs (EO)", "8", "5", "40"],
-        ["External Inquiries (EQ)", "6", "4", "24"],
-        ["Internal Logical Files (ILF)", "5", "10", "50"],
-        ["External Interface Files (EIF)", "2", "7", "14"],
+        ["External Outputs (EO)", "0", "5", "0"],
+        ["External Inquiries (EQ)", "0", "4", "0"],
+        ["Internal Logical Files (ILF)", "0", "10", "0"],
+        ["External Interface Files (EIF)", "0", "7", "0"],
       ],
       locModules: [
-        { module: "Authentication", loc: 600 },
-        { module: "Student Management", loc: 1500 },
-        { module: "Attendance", loc: 1200 },
-        { module: "Marks & Result", loc: 1800 },
-        { module: "Fee Management", loc: 1400 },
-        { module: "Reports", loc: 1000 },
-        { module: "User Interface", loc: 2000 },
+        { module: "Authentication (Sample)", loc: 600 },
+        { module: "Student Management (Sample)", loc: 1500 },
+        { module: "Attendance (Fill LOC)", loc: 0 },
+        { module: "Marks & Result (Fill LOC)", loc: 0 },
+        { module: "Fee Management (Fill LOC)", loc: 0 },
+        { module: "Reports (Fill LOC)", loc: 0 },
+        { module: "User Interface (Fill LOC)", loc: 0 },
       ],
       productivity: 400,
       salaryPerPm: 40000,
       fpCounts: [
-        { label: "External Inputs (EI)", count: 10, weight: 4 },
-        { label: "External Outputs (EO)", count: 8, weight: 5 },
-        { label: "External Inquiries (EQ)", count: 6, weight: 4 },
-        { label: "Internal Logical Files (ILF)", count: 5, weight: 10 },
-        { label: "External Interface Files (EIF)", count: 2, weight: 7 },
+        { label: "External Inputs (EI) — Sample", count: 10, weight: 4 },
+        { label: "External Outputs (EO) — Fill count", count: 0, weight: 5 },
+        { label: "External Inquiries (EQ) — Fill count", count: 0, weight: 4 },
+        { label: "Internal Logical Files (ILF) — Fill count", count: 0, weight: 10 },
+        { label: "External Interface Files (EIF) — Fill count", count: 0, weight: 7 },
       ],
-      sumGsc: 42,
+      sumGsc: 0,
     };
   }
   const first = tables?.[0];
   if (first && first.rows.length > 1) {
+    const headers = first.rows[0];
+    const allDataRows = first.rows.slice(1);
+    const starterCount = Math.max(2, Math.min(4, Math.ceil(allDataRows.length * 0.25)));
+    const targetTotal = Math.max(allDataRows.length, 8);
+    const starterRows = allDataRows.slice(0, starterCount).map((r) => [...r]);
+    const blankRows = Array.from({ length: Math.max(4, targetTotal - starterCount) }, (_, idx) =>
+      headers.map((h, ci) =>
+        ci === 0 && /^(sr|#|id|no)/i.test(h.trim()) ? String(starterCount + idx + 1) : "",
+      ),
+    );
     return {
-      headers: first.rows[0],
-      rows: first.rows.slice(1).map((r) => [...r]),
+      headers,
+      rows: [...starterRows, ...blankRows],
     };
   }
   return {
-    headers: ["ID", "Item / Requirement", "Category / Priority", "Remarks / Status"],
+    headers: ["ID", "Item / Software / Requirement", "Category / Priority", "Remarks / Status"],
     rows: [
-      ["1", "Sample Entry 1", "High", "Active"],
-      ["2", "Sample Entry 2", "Medium", "Pending"],
+      ["1", "Sample Starter Entry 1", "Sample Category", "Example"],
+      ["2", "Sample Starter Entry 2", "Sample Category", "Example"],
+      ...Array.from({ length: 6 }, (_, i) => [String(i + 3), "", "", ""]),
     ],
   };
 }

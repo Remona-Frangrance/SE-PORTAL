@@ -26,40 +26,46 @@ export interface WireframeWorkspaceState {
 }
 
 function defaultDocument(pNum: number, title: string, tables?: ObservationTable[]): DocumentWorkspaceState {
+  // Give 1/4 starter scaffold + leave remaining 3/4 sections empty/prompted for student
   if (pNum === 22) {
     return {
-      systemName: "Student Management System (or Your Mini-Project)",
+      systemName: "Your Target Project SRS (e.g., Campus Portal)",
       sections: [
-        { heading: "1. Introduction (Purpose, Scope, Definitions, References)", content: "1.1 Purpose: Specifies software requirements for ...\n1.2 Scope: Web application covering ...\n1.3 Definitions: SRS, RBAC, DB" },
-        { heading: "2. Overall Description (Perspective, Users, Constraints, Assumptions)", content: "2.1 Product Perspective: Three-tier web application.\n2.2 User Classes: Admin, Faculty, Student, Accountant.\n2.3 Constraints: Follows university grading & DPDP data protection rules." },
-        { heading: "3.1 External Interface Requirements", content: "User Interface: Responsive web UI\nSoftware Interface: PostgreSQL / REST API\nCommunication: HTTPS / TLS 1.2+" },
-        { heading: "3.2 Functional Requirements (The system shall...)", content: "FR-1: The system shall allow authorized users to log in with role-based credentials.\nFR-2: The system shall..." },
-        { heading: "3.3 Non-Functional Requirements (Measurable)", content: "NFR-1: Performance — any page shall load within 2 seconds for up to 500 concurrent users.\nNFR-2: Security — passwords stored as bcrypt hashes." },
-        { heading: "4. Appendices & Conclusion", content: "Appendix A: ER Diagram | Appendix B: Use Case Diagram | Appendix C: RTM" },
+        { heading: "1. Introduction (Starter Sample)", content: "1.1 Purpose: Specifies requirements for ...\n1.2 Scope: Web application covering ..." },
+        { heading: "2. Overall Description (Fill by Yourself)", content: "" },
+        { heading: "3.1 External Interfaces (Fill by Yourself)", content: "" },
+        { heading: "3.2 Functional Requirements — FR-1..FR-5 (Fill by Yourself)", content: "FR-1 (Sample): The system shall allow authorized users to log in.\nFR-2: " },
+        { heading: "3.3 Measurable Non-Functional Requirements (Fill by Yourself)", content: "" },
       ],
     };
   }
   if (pNum === 73) {
     return {
-      systemName: "Student Management System — Risk R-07 (Data Loss Due to System Failure)",
+      systemName: "Risk R-07 Mitigation Plan (1/4 Starter)",
       sections: [
-        { heading: "Risk Description (Probability & Impact)", content: "Category: Technical Risk | Probability: 2 (Unlikely) | Impact: 5 (Catastrophic) -> Exposure: 10 (Medium; Monitored Closely)." },
-        { heading: "Mitigation Plan (Prevention)", content: "1. Daily full + hourly incremental off-site encrypted backups.\n2. RAID storage & database replication to standby.\n3. UPS + ACID transactions + strict DB access control." },
-        { heading: "Monitoring Plan (Triggers & Frequency)", content: "Daily backup log inspection, monthly restore test, SMART disk health & replication lag < 5 min alert." },
-        { heading: "Management Plan (Contingency / RPO & RTO)", content: "Failover to standby server -> Restore latest backup + WAL logs -> Post-incident root-cause review. RPO: 1 hour | RTO: 4 hours." },
+        { heading: "1. Risk Exposure (Starter Sample)", content: "Probability: 2 × Impact: 5 = Exposure 10 (Medium)" },
+        { heading: "2. Prevention / Mitigation Steps (Write 3 actions)", content: "" },
+        { heading: "3. Monitoring Trigger & Contingency RPO/RTO (Write by yourself)", content: "" },
       ],
     };
   }
   const first = tables?.[0];
+  const allRows = first?.rows.slice(1) ?? [];
+  const starterCount = Math.max(1, Math.min(3, Math.ceil(allRows.length * 0.25)));
+  const blankRows = allRows.length > starterCount
+    ? Array.from({ length: Math.min(6, allRows.length - starterCount) }, () =>
+        (first?.rows[0] ?? []).map(() => ""),
+      )
+    : [];
   return {
     systemName: title,
     sections: [
-      { heading: "1. Context & Target System", content: "Describe the chosen target system (Running Case SMS or your Personal Mini-Project) and scope." },
-      { heading: "2. Findings / Detailed Analysis", content: "Document your structured findings, derived requirements, root causes, or IEEE components." },
-      { heading: "3. Conclusion & Engineering Lesson", content: "Summarize key takeaways from this practical." },
+      { heading: "1. Context & Target System (Sample)", content: "State the system name & scope you selected." },
+      { heading: "2. Your Findings & Analysis (Complete remaining 3/4)", content: "" },
+      { heading: "3. Your Conclusion", content: "" },
     ],
     tableHeaders: first?.rows[0],
-    tableRows: first?.rows.slice(1).map((r) => [...r]),
+    tableRows: [...allRows.slice(0, starterCount).map((r) => [...r]), ...blankRows],
   };
 }
 
@@ -187,30 +193,16 @@ export function DocumentStudio({
 }
 
 function defaultWireframe(pNum: number): WireframeWorkspaceState {
-  if (pNum === 6) {
-    return {
-      appName: "Student Attendance App (Paper Prototype)",
-      screens: [
-        { id: "s1", name: "S1. Login Screen", elements: "App Logo, Username Field, Password Field (masked), Login Button, Forgot Password Link", nextScreen: "s2", principleNotes: "Simplicity + Password masking" },
-        { id: "s2", name: "S2. Dashboard", elements: "Welcome Banner, Tile: Mark Attendance, Tile: View Reports, Tile: Profile", nextScreen: "s3", principleNotes: "Consistent top navigation" },
-        { id: "s3", name: "S3. Select Class", elements: "Course Dropdown, Subject Dropdown, Date Picker, Next Button", nextScreen: "s4", principleNotes: "Error prevention on date" },
-        { id: "s4", name: "S4. Mark Attendance", elements: "Student Roll List + Present/Absent Toggles + Large Fixed Submit Button", nextScreen: "s5", principleNotes: "Clear primary action visibility" },
-        { id: "s5", name: "S5. Report & Confirmation", elements: "Attendance Marked Toast, % Bar (Red <75%), Export PDF Button", nextScreen: "s2", principleNotes: "Immediate visual feedback" },
-      ],
-      feedback: [
-        { user: "User 1", task: "Mark attendance", issue: "Submit button small at bottom", fix: "Make button full-width fixed" },
-        { user: "User 2", task: "View report", issue: "Unclear % threshold", fix: "Color code <75% red" },
-      ],
-    };
-  }
+  // 1/4 Starter Scaffold: 1 worked screen; student designs Screens 2-4
   return {
-    appName: "Student Management System — UI Screens (Applying UI Principles)",
+    appName: pNum === 6 ? "Student Attendance App (Paper Prototype)" : "Student Portal — UI Screens",
     screens: [
-      { id: "s1", name: "1. Login Screen", elements: "Logo, User ID, Password + Show/Hide Toggle, Primary Login Button, Error Banner", nextScreen: "s2", principleNotes: "Simplicity, Error Prevention, Feedback" },
-      { id: "s2", name: "2. Dashboard Screen", elements: "Top Nav Bar, Welcome Greeting, Attendance/Marks/Fees/Reports Cards, Notices Panel", nextScreen: "s3", principleNotes: "Consistency, Visibility of System Status" },
-      { id: "s3", name: "3. Mark Attendance Screen", elements: "Class/Subject Filters, Student List Toggles, Confirm Dialog + Green Saved Banner", nextScreen: "s2", principleNotes: "Error Prevention & Immediate Feedback" },
+      { id: "s1", name: "S1. Login Screen (Starter Sample)", elements: "Logo, Enrollment ID, Masked Password, Primary Login CTA", nextScreen: "s2", principleNotes: "Simplicity + Error prevention" },
+      { id: "s2", name: "S2. Dashboard (Design elements)", elements: "", nextScreen: "s3", principleNotes: "" },
+      { id: "s3", name: "S3. Action Screen (Design elements)", elements: "", nextScreen: "s4", principleNotes: "" },
+      { id: "s4", name: "S4. Confirmation / Report (Design elements)", elements: "", nextScreen: "s2", principleNotes: "" },
     ],
-    feedback: [{ user: "Peer Reviewer", task: "Submit Attendance", issue: "No confirmation dialog before final save", fix: "Added confirmation modal" }],
+    feedback: [{ user: "Peer 1", task: "Complete core flow", issue: "", fix: "" }],
   };
 }
 

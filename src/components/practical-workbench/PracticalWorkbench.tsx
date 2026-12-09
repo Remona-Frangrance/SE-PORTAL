@@ -24,7 +24,7 @@ export function PracticalWorkbench({
   readOnly?: boolean;
 }) {
   const [tab, setTab] = useState<"studio" | "manual">("studio");
-  const [workspace, setWorkspace] = useState<any>(() => initialWorkspace ?? { studio: undefined, externalUrl: "", studentNotes: "" });
+  const [workspace, setWorkspace] = useState<any>(() => initialWorkspace ?? { studio: undefined, prediction: "", externalUrl: "", studentNotes: "" });
   const [status, setStatus] = useState(submissionStatus || "NOT_STARTED");
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -154,7 +154,7 @@ export function PracticalWorkbench({
             onClick={() => setTab("manual")}
             className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium ${tab === "manual" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}`}
           >
-            <BookOpen className="h-4 w-4" /> Full Lab Manual & Worked Observation
+            <BookOpen className="h-4 w-4" /> {readOnly ? "Full Lab Manual & Key" : "Lab Manual & 1/4 Starter Sample"}
           </button>
         </div>
       </div>
@@ -179,6 +179,26 @@ export function PracticalWorkbench({
 
       {tab === "studio" ? (
         <div className="rounded-xl border border-line bg-surface p-5 space-y-5">
+          {/* 1/4 Scaffold Notice + Student Prediction Step */}
+          {!readOnly && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-indigo-900">
+                  1/4 Starter Guide · Predict &amp; Complete Remaining 3/4 Yourself
+                </span>
+                <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 font-semibold text-white">
+                  25% Sample Given · 75% Student Work
+                </span>
+              </div>
+              <input
+                value={workspace.prediction ?? ""}
+                onChange={(e) => setWorkspace((prev: any) => ({ ...(prev || {}), prediction: e.target.value }))}
+                placeholder="Predict First: Before completing the rest of the table/diagram, what pattern or result do you expect?"
+                className="w-full rounded-lg border border-indigo-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500"
+              />
+            </div>
+          )}
+
           {["FLOWCHART", "UML", "ER", "CLASS", "SEQUENCE", "ACTIVITY", "WBS", "CPM"].includes(tType) ? (
             <DiagramStudio pNum={practical.number} toolType={tType} value={studioVal} onChange={setStudioVal} />
           ) : tType === "MATRIX" ? (
@@ -256,28 +276,46 @@ export function PracticalWorkbench({
               </div>
             </div>
           )}
-          {(practical.observationTemplate?.tables ?? []).map((tbl, idx) => (
-            <div key={idx} className="space-y-1.5">
-              {tbl.heading && <h4 className="font-semibold text-xs uppercase tracking-wide text-muted">{tbl.heading}</h4>}
-              <div className="overflow-x-auto rounded-lg border border-line">
-                <table className="w-full text-xs">
-                  <thead className="border-b border-line bg-bg text-left">
-                    <tr>{(tbl.rows[0] ?? []).map((h, i) => <th key={i} className="p-2.5 font-semibold">{h}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {tbl.rows.slice(1).map((r, ri) => (
-                      <tr key={ri} className="border-b border-line last:border-0">
-                        {r.map((cell, ci) => <td key={ci} className="p-2.5">{cell}</td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {(practical.observationTemplate?.tables ?? []).map((tbl, idx) => {
+            const allRows = tbl.rows.slice(1);
+            const shownRows = readOnly
+              ? allRows
+              : allRows.slice(0, Math.max(2, Math.min(4, Math.ceil(allRows.length * 0.25))));
+            const remainingCount = Math.max(0, allRows.length - shownRows.length);
+            return (
+              <div key={idx} className="space-y-1.5">
+                {tbl.heading && (
+                  <h4 className="font-semibold text-xs uppercase tracking-wide text-muted">
+                    {tbl.heading} {!readOnly && remainingCount > 0 ? `(Showing 1/4 Starter Sample · Complete remaining ${remainingCount}+ rows in Studio)` : ""}
+                  </h4>
+                )}
+                <div className="overflow-x-auto rounded-lg border border-line">
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-line bg-bg text-left">
+                      <tr>{(tbl.rows[0] ?? []).map((h, i) => <th key={i} className="p-2.5 font-semibold">{h}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {shownRows.map((r, ri) => (
+                        <tr key={ri} className="border-b border-line last:border-0">
+                          {r.map((cell, ci) => <td key={ci} className="p-2.5">{cell}</td>)}
+                        </tr>
+                      ))}
+                      {!readOnly && remainingCount > 0 && (
+                        <tr className="bg-indigo-50/60 text-indigo-800 font-semibold">
+                          <td colSpan={tbl.rows[0]?.length ?? 1} className="p-2.5 text-center">
+                            … Remaining {remainingCount} entries intentionally left for YOU to predict &amp; complete in the Interactive Studio tab!
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          ))}
-          {practical.conclusion && (
+            );
+          })}
+          {practical.conclusion && readOnly && (
             <div>
-              <h3 className="font-semibold text-base mb-1">Conclusion</h3>
+              <h3 className="font-semibold text-base mb-1">Conclusion (Faculty Key)</h3>
               <p className="text-muted leading-relaxed">{practical.conclusion}</p>
             </div>
           )}
