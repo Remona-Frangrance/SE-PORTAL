@@ -1,0 +1,117 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/auth";
+import type { ActivityMistakeItem } from "@/lib/engine-types";
+
+export async function logActivityMistakeAction(input: {
+  sessionId: string;
+  engine: string;
+  prompt: string;
+  picked: string;
+  expected: string;
+  reason: string;
+}) {
+  const user = await requireRole("STUDENT");
+  const parsed = z
+    .object({
+      sessionId: z.string().min(1),
+      engine: z.string().min(1).max(40),
+      prompt: z.string().min(1).max(300),
+      picked: z.string().min(1).max(200),
+      expected: z.string().min(1).max(200),
+      reason: z.string().min(1).max(400),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid mistake payload" };
+
+  const d = parsed.data;
+  const existing = await prisma.sessionActivityLog.findUnique({
+    where: { studentId_sessionId: { studentId: user.id, sessionId: d.sessionId } },
+    select: { mistakes: true, muddiestPoint: true },
+  });
+
+  const prevMistakes: ActivityMistakeItem[] = Array.isArray(existing?.mistakes)
+    ? (existing!.mistakes as unknown as ActivityMistakeItem[])
+    : [];
+
+  const nextEntry: ActivityMistakeItem = {
+    engine: d.engine,
+    prompt: d.prompt,
+    picked: d.picked,
+    expected: d.expected,
+    reason: d.reason,
+    at: new Date().toISOString(),
+  };
+
+  // Deduplicate exact repeated prompt+picked within session while keeping latest 25
+  const filtered = prevMistakes.filter((m) => !(m.prompt === d.prompt && m.picked === d.picked));
+  const nextMistakes = [...filtered, nextEntry].slice(-25);
+
+  const autoMuddy = existing?.muddiestPoint?.trim()
+    ? existing.muddiestPoint
+    : `Mistake on "${d.prompt}" (${d.picked} vs ${d.expected})`;
+
+  await prisma.sessionActivityLog.upsert({
+    where: { studentId_sessionId: { studentId: user.id, sessionId: d.sessionId } },
+    update: {
+      mistakes: nextMistakes as unknown as object,
+      muddiestPoint: autoMuddy,
+    },
+    create: {
+      studentId: user.id,
+      sessionId: d.sessionId,
+      mistakes: nextMistakes as unknown as object,
+      muddiestPoint: autoMuddy,
+    },
+  });
+
+  return { ok: true, count: nextMistakes.length };
+}
+
+export async function postSharedEntryAction(input: {
+  sessionId: string;
+  kind: string;
+  title?: string;
+  payload: Record<string, unknown>;
+}) {
+  const user = await requireRole("STUDENT");
+  const parsed = z
+    .object({
+      sessionId: z.string().min(1),
+      kind: z.string().min(1).max(40),
+      title: z.string().max(180).optional(),
+      payload: z.record(z.any()),
+    })
+    .safeParse(input);
+
+  if (!parsed.success) return { ok: false, error: "Invalid entry fields" };
+  const d = parsed.data;
+
+  const created = await prisma.sharedActivityEntry.create({
+    data: {
+      sessionId: d.sessionId,
+      studentId: user.id,
+      kind: d.kind,
+      title: d.title ?? null,
+      payload: d.payload as object,
+    },
+    include: {
+      student: { select: { name: true, rollNo: true } },
+    },
+  });
+
+  revalidatePath(`/activity/${d.sessionId}`);
+  return { ok: true, entry: created };
+}
+
+export async function upvoteSharedEntryAction(input: { entryId: string }) {
+  await requireRole("STUDENT");
+  const updated = await prisma.sharedActivityEntry.update({
+    where: { id: input.entryId },
+    data: { votes: { increment: 1 } },
+  });
+  return { ok: true, votes: updated.votes };
+}

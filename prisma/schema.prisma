@@ -138,6 +138,7 @@ model User {
   videoStates      VideoState[]
   notes            StudentNote[]
   activityLogs     SessionActivityLog[]
+  sharedEntries    SharedActivityEntry[]
   @@index([role])
 }
 
@@ -239,6 +240,7 @@ model Session {
   notes       StudentNote[]
   milestones  MilestoneTemplate[]
   activityLogs SessionActivityLog[]
+  sharedEntries SharedActivityEntry[]
   @@unique([unitId, number])
   @@index([number])
 }
@@ -711,6 +713,7 @@ model SessionActivityLog {
   observedAt    DateTime?
   explanation   String?
   explainedAt   DateTime?
+  mistakes      Json?
   activityDone  Boolean  @default(false)
   evidenceUrl   String?
   feedbackRating Int?
@@ -725,4 +728,18 @@ model SessionActivityLog {
   session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   @@unique([studentId, sessionId])
   @@index([sessionId])
+}
+
+model SharedActivityEntry {
+  id        String   @id @default(cuid())
+  sessionId String
+  studentId String   @db.Uuid
+  kind      String
+  title     String?
+  payload   Json
+  votes     Int      @default(0)
+  createdAt DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([sessionId, kind, createdAt])
 }

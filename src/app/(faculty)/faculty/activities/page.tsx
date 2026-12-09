@@ -186,6 +186,11 @@ export default async function FacultyActivitiesHub({
                               <CheckCircle2 className="h-3 w-3" /> Activity Verified
                             </span>
                           )}
+                          {Array.isArray(l.mistakes) && l.mistakes.length > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-700 dark:text-rose-300">
+                              {l.mistakes.length} Mistakes Logged
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 text-muted">
                           {plm?.activityName ?? l.session.title}
