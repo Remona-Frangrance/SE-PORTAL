@@ -395,7 +395,7 @@ export async function saveActivityEvidence(form: FormData) {
       feedbackRating: z.coerce.number().int().min(1).max(5).optional(),
       evidenceUrl: z.string().trim().max(500).optional(),
       muddiestPoint: z.string().trim().max(2000).optional(),
-      feedbackText: z.string().trim().min(2, "Please enter a brief reflection or takeaway.").max(4000),
+      feedbackText: z.string().trim().max(4000).optional(),
     })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) {
@@ -413,7 +413,7 @@ export async function saveActivityEvidence(form: FormData) {
       feedbackRating: d.feedbackRating ?? null,
       evidenceUrl: d.evidenceUrl || null,
       muddiestPoint: d.muddiestPoint || null,
-      feedbackText: d.feedbackText,
+      feedbackText: d.feedbackText || null,
       submittedAt: now,
     },
     create: {
@@ -424,7 +424,7 @@ export async function saveActivityEvidence(form: FormData) {
       feedbackRating: d.feedbackRating ?? null,
       evidenceUrl: d.evidenceUrl || null,
       muddiestPoint: d.muddiestPoint || null,
-      feedbackText: d.feedbackText,
+      feedbackText: d.feedbackText || null,
       submittedAt: now,
     },
   });

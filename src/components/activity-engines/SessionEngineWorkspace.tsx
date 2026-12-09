@@ -9,7 +9,6 @@ import {
   ChevronUp,
   Hand,
   Sparkles,
-  Star,
 } from "lucide-react";
 import type { PlmSessionPlan } from "@/lib/plm-types";
 import { ENGINE_LABELS, type ActivityMistakeItem, type EngineCode } from "@/lib/engine-types";
@@ -80,8 +79,13 @@ export function SessionEngineWorkspace({
   const [showMistakes, setShowMistakes] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
   const [unlockedGate, setUnlockedGate] = useState(sessionNumber !== 31);
-  const [rating, setRating] = useState(initialLog?.feedbackRating ?? 5);
-  const [confidence, setConfidence] = useState(initialLog?.confidence ?? "Good");
+  const [sentiment, setSentiment] = useState<string>(
+    initialLog?.confidence && ["Excellent", "Good", "Needs Improvement", "Bad"].includes(initialLog.confidence)
+      ? initialLog.confidence
+      : "Good",
+  );
+  const ratingForSentiment =
+    sentiment === "Excellent" ? 5 : sentiment === "Good" ? 4 : sentiment === "Needs Improvement" ? 2 : 1;
 
   function handleMistake(m: Omit<ActivityMistakeItem, "at">) {
     const item: ActivityMistakeItem = { ...m, at: new Date().toISOString() };
@@ -163,70 +167,55 @@ export function SessionEngineWorkspace({
         </div>
       )}
 
-      {/* Expandable Completion & Muddiest-Point Evidence Drawer */}
+      {/* Minimal 4-Option Activity Feedback Drawer */}
       {showSubmit && (
         <div className="rounded-3xl border-2 border-emerald-300 bg-white p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-bold text-slate-900">Record Session Completion &amp; Next-Class Question</h3>
+            <h3 className="text-lg font-bold text-slate-900">How was this activity?</h3>
             {initialLog?.facultyRemark && (
               <span className="rounded-xl bg-indigo-50 px-3 py-1 text-sm font-bold text-indigo-800">
                 Faculty Remark: {initialLog.facultyRemark}
               </span>
             )}
           </div>
-          <ActionForm action={saveActivityEvidence} successMessage="Activity progress, feedback & mistakes saved ✓" className="grid gap-4 md:grid-cols-2 text-sm">
+          <ActionForm action={saveActivityEvidence} successMessage="Submitted ✓" className="space-y-4">
             <input type="hidden" name="sessionId" value={sessionId} />
-            <input type="hidden" name="feedbackRating" value={String(rating)} />
-            <input type="hidden" name="confidence" value={confidence} />
+            <input type="hidden" name="feedbackRating" value={String(ratingForSentiment)} />
+            <input type="hidden" name="confidence" value={sentiment} />
             <input type="hidden" name="activityDone" value="on" />
+            {mistakes[0] && !initialLog?.muddiestPoint && (
+              <input type="hidden" name="muddiestPoint" value={`Mistake on "${mistakes[0].prompt}"`} />
+            )}
 
-            <div className="flex flex-wrap gap-2">
-              {["Mastered", "Good", "Need Practice", "Confused"].map((c) => (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: "Excellent", style: "border-emerald-500 bg-emerald-600 text-white" },
+                { label: "Good", style: "border-indigo-500 bg-indigo-600 text-white" },
+                { label: "Needs Improvement", style: "border-amber-500 bg-amber-500 text-white" },
+                { label: "Bad", style: "border-rose-500 bg-rose-600 text-white" },
+              ].map((opt) => (
                 <button
-                  key={c}
+                  key={opt.label}
                   type="button"
-                  onClick={() => setConfidence(c)}
-                  className={`rounded-full border px-4 py-1.5 font-bold ${confidence === c ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 bg-slate-50"}`}
+                  onClick={() => setSentiment(opt.label)}
+                  className={`rounded-2xl border-2 px-4 py-3 text-base font-bold transition ${
+                    sentiment === opt.label ? opt.style : "border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300"
+                  }`}
                 >
-                  {c}
+                  {opt.label}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-slate-700 mr-2">Rate:</span>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" onClick={() => setRating(n)} className="p-1">
-                  <Star className={`h-6 w-6 ${rating >= n ? "fill-amber-400 text-amber-500" : "text-slate-300"}`} />
-                </button>
-              ))}
-            </div>
-
-            <textarea
-              name="feedbackText"
-              rows={2}
-              required
-              minLength={2}
-              defaultValue={initialLog?.feedbackText ?? ""}
-              placeholder="1–2 sentences: What did you discover or build today? *"
-              className="rounded-xl border border-slate-300 px-4 py-2.5 text-base"
-            />
-            <textarea
-              name="muddiestPoint"
-              rows={2}
-              defaultValue={initialLog?.muddiestPoint ?? (mistakes[0] ? `Clarify: ${mistakes[0].prompt}` : "")}
-              placeholder="Muddiest point for next class? (auto-filled from your mistakes if any)"
-              className="rounded-xl border border-slate-300 px-4 py-2.5 text-base"
-            />
-            <input
-              name="evidenceUrl"
-              defaultValue={initialLog?.evidenceUrl ?? ""}
-              placeholder="Optional proof URL (Photo / Draw.io / GitHub link)..."
-              className="md:col-span-2 rounded-xl border border-slate-300 px-4 py-2.5 text-base"
-            />
-            <div className="md:col-span-2 flex justify-end">
-              <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-base font-bold text-white hover:bg-emerald-700">
-                <Sparkles className="h-4 w-4" /> Save Activity &amp; Feedback ✓
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <input
+                name="feedbackText"
+                defaultValue={initialLog?.feedbackText ?? ""}
+                placeholder="Optional note (if required)..."
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-base outline-none focus:border-emerald-500"
+              />
+              <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-base font-bold text-white hover:bg-emerald-700 shrink-0">
+                <Sparkles className="h-4 w-4" /> Submit ✓
               </button>
             </div>
           </ActionForm>
