@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
+import { getCachedSessionsSummary, getCachedUnits } from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { FacultySopStudio, type FacultySopSessionItem } from "@/components/faculty-sop-studio";
 
@@ -12,33 +13,30 @@ export default async function FacultyDailySopPage({
 }) {
   const user = await requirePageRole("FACULTY");
 
-  const [sessions, totalStudents] = await Promise.all([
-    prisma.session.findMany({
-      orderBy: { number: "asc" },
-      include: {
-        unit: { select: { number: true } },
-        sopRecord: true,
-        activityLogs: {
-          select: { activityDone: true, submittedAt: true, photoProofs: true },
-        },
-      },
+  const [cachedUnits, cachedSessions, sopRecords, sessionGroupCounts, totalStudents] = await Promise.all([
+    getCachedUnits(),
+    getCachedSessionsSummary(),
+    prisma.sessionSopRecord.findMany(),
+    prisma.sessionActivityLog.groupBy({
+      by: ["sessionId"],
+      where: { OR: [{ activityDone: true }, { submittedAt: { not: null } }] },
+      _count: { _all: true },
     }),
     prisma.user.count({ where: { role: "STUDENT" } }),
   ]);
 
-  const items: FacultySopSessionItem[] = sessions.map((s) => {
-    const participatedCount = s.activityLogs.filter(
-      (l) => l.activityDone || l.submittedAt || (Array.isArray(l.photoProofs) && l.photoProofs.length > 0),
-    ).length;
-    const photoCount = s.activityLogs.reduce(
-      (acc, l) => acc + (Array.isArray(l.photoProofs) ? l.photoProofs.length : 0),
-      0,
-    );
-    const rec = s.sopRecord;
+  const unitNumById = new Map(cachedUnits.map((u) => [u.id, u.number]));
+  const sopBySessionId = new Map(sopRecords.map((r) => [r.sessionId, r]));
+  const countBySessionId = new Map(sessionGroupCounts.map((g) => [g.sessionId, g._count._all]));
+
+  const items: FacultySopSessionItem[] = cachedSessions.map((s) => {
+    const rec = sopBySessionId.get(s.id);
+    const participatedCount = countBySessionId.get(s.id) ?? 0;
+    const photoCount = Array.isArray(rec?.facultyPhotos) ? rec!.facultyPhotos.length : 0;
     return {
       id: s.id,
       number: s.number,
-      unitNumber: s.unit.number,
+      unitNumber: unitNumById.get(s.unitId) ?? 1,
       title: s.title,
       participatedCount,
       photoCount,

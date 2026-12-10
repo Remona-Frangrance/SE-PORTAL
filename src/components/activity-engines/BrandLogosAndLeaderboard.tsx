@@ -187,6 +187,7 @@ export function LiveClassLeaderboard({
   const [loading, setLoading] = useState(true);
 
   async function fetchBoard() {
+    if (typeof document !== "undefined" && document.hidden) return;
     const res = await fetch(`/api/activity-board?sessionId=${encodeURIComponent(sessionId)}&kind=${encodeURIComponent(kind)}`);
     if (res.ok) {
       const json = await res.json();
@@ -197,7 +198,7 @@ export function LiveClassLeaderboard({
 
   useEffect(() => {
     fetchBoard();
-    const id = setInterval(fetchBoard, 4500);
+    const id = setInterval(fetchBoard, 12000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, kind, refreshTrigger]);

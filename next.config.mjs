@@ -3,7 +3,7 @@ export default {
   poweredByHeader: false,
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
-    optimizePackageImports: ["lucide-react", "recharts"],
+    optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
   },
   async headers() {
     return [

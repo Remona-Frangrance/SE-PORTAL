@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, ClipboardCheck, Download, FileSpreadsheet, FileText, Sparkles, Star } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getCachedSessionsSummary, getCachedUnits } from "@/lib/queries";
 import { PageTitle, Stat } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { CsvExportButton } from "@/components/csv-export-button";
@@ -32,43 +33,76 @@ export default async function FacultyActivitiesHub({
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
   const sessionFilter = searchParams.session ? Number(searchParams.session) : null;
 
-  const [logs, sessionsList, totalStudentsEnrolled] = await Promise.all([
-    prisma.sessionActivityLog.findMany({
-      where: {
-        ...(sessionFilter ? { session: { number: sessionFilter } } : {}),
-        ...(unitFilter ? { session: { unit: { number: unitFilter } } } : {}),
-      },
-      orderBy: [{ updatedAt: "desc" }],
-      take: 500,
-      include: {
-        student: { select: { name: true, rollNo: true, email: true } },
-        session: { select: { number: true, title: true, unit: { select: { number: true } } } },
-      },
-    }),
-    prisma.session.findMany({
-      orderBy: { number: "asc" },
-      include: {
-        unit: { select: { number: true } },
-        sopRecord: true,
-        activityLogs: {
-          select: { activityDone: true, submittedAt: true },
-        },
-      },
-    }),
-    prisma.user.count({ where: { role: "STUDENT" } }),
-  ]);
+  const [cachedUnits, cachedSessions, sopRecords, sessionGroupCounts, logStats, totalStudentsEnrolled, logs] =
+    await Promise.all([
+      getCachedUnits(),
+      getCachedSessionsSummary(),
+      prisma.sessionSopRecord.findMany({
+        select: { sessionId: true, facultyPhotos: true, signedOffAt: true },
+      }),
+      prisma.sessionActivityLog.groupBy({
+        by: ["sessionId"],
+        where: { OR: [{ activityDone: true }, { submittedAt: { not: null } }] },
+        _count: { _all: true },
+      }),
+      prisma.sessionActivityLog.aggregate({
+        _count: { _all: true, submittedAt: true },
+        _avg: { feedbackRating: true },
+      }),
+      prisma.user.count({ where: { role: "STUDENT" } }),
+      tab === "evidence"
+        ? prisma.sessionActivityLog.findMany({
+            where: {
+              ...(sessionFilter ? { session: { number: sessionFilter } } : {}),
+              ...(unitFilter ? { session: { unit: { number: unitFilter } } } : {}),
+            },
+            orderBy: [{ updatedAt: "desc" }],
+            take: 250,
+            select: {
+              id: true,
+              studentId: true,
+              prediction: true,
+              observation: true,
+              explanation: true,
+              mistakes: true,
+              muddiestPoint: true,
+              feedbackText: true,
+              feedbackRating: true,
+              confidence: true,
+              evidenceUrl: true,
+              facultyRemark: true,
+              submittedAt: true,
+              activityDone: true,
+              photoProofs: true,
+              student: { select: { name: true, rollNo: true, email: true } },
+              session: { select: { number: true, title: true, unit: { select: { number: true } } } },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
-  const verifiedCount = logs.filter((l) => Boolean(l.submittedAt)).length;
+  const unitNumberById = new Map(cachedUnits.map((u) => [u.id, u.number]));
+  const sopBySessionId = new Map(sopRecords.map((r) => [r.sessionId, r]));
+  const countBySessionId = new Map(sessionGroupCounts.map((g) => [g.sessionId, g._count._all]));
+  const sessionsList = cachedSessions.map((s) => ({
+    id: s.id,
+    number: s.number,
+    title: s.title,
+    unitNumber: unitNumberById.get(s.unitId) ?? 1,
+  }));
+
+  const verifiedCount = logStats._count.submittedAt;
+  const totalLogsCount = logStats._count._all;
   const sessionProofRows: FacultySessionProofRow[] = sessionsList.map((s) => {
-    const rec = s.sopRecord;
-    const onlineParticipated = s.activityLogs.filter((l) => l.activityDone || l.submittedAt).length;
+    const rec = sopBySessionId.get(s.id);
+    const onlineParticipated = countBySessionId.get(s.id) ?? 0;
     const fPhotos = Array.isArray(rec?.facultyPhotos)
       ? (rec!.facultyPhotos as unknown as ActivityPhotoProof[])
       : [];
     return {
       sessionId: s.id,
       sessionNumber: s.number,
-      unitNumber: s.unit.number,
+      unitNumber: s.unitNumber,
       title: s.title,
       activityName: getPlmSession(s.number)?.activityName ?? s.title,
       onlineParticipated,
@@ -82,10 +116,7 @@ export default async function FacultyActivitiesHub({
   const conductedSessionsCount = sessionProofRows.filter(
     (r) => r.onlineParticipated > 0 || r.facultyPhotos.length > 0 || r.sopSigned,
   ).length;
-  const rated = logs.filter((l) => l.feedbackRating !== null);
-  const avgRating = rated.length
-    ? (rated.reduce((sum, r) => sum + (r.feedbackRating ?? 0), 0) / rated.length).toFixed(1)
-    : "—";
+  const avgRating = logStats._avg.feedbackRating !== null ? logStats._avg.feedbackRating.toFixed(1) : "—";
 
   const csvRows = logs.map((l) => [
     l.student.rollNo ?? "—",
@@ -181,7 +212,7 @@ export default async function FacultyActivitiesHub({
       <div className="flex flex-wrap gap-2 text-sm">
         {[
           { key: "photos", label: `Session Class Photos (${totalFacultyPhotos})` },
-          { key: "evidence", label: `Student Submissions (${logs.length})` },
+          { key: "evidence", label: `Student Submissions (${totalLogsCount})` },
           { key: "sessions", label: "45 Session Plans" },
           { key: "special", label: "10 Special Run Sheets" },
           { key: "playbook", label: "16 Techniques, Boosters & EHM" },

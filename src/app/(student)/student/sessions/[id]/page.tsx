@@ -2,7 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
-import { isVisibleToStudent, visibleWhere, publishedOnlyWhere } from "@/lib/queries";
+import {
+  getCachedSessionsSummary,
+  getCachedUnits,
+  isVisibleToStudent,
+  publishedOnlyWhere,
+  visibleWhere,
+} from "@/lib/queries";
 import { PageTitle } from "@/components/ui";
 import { ProgressToggle, StudentNoteEditor } from "@/components/student-session-widgets";
 import { StudentQuizPlayer } from "@/components/student-quiz-player";
@@ -17,33 +23,43 @@ export default async function StudentSessionLearningPage({ params }: { params: {
   const vis = visibleWhere();
   const pub = publishedOnlyWhere();
 
-  const session = await prisma.session.findUnique({
-    where: { id: params.id },
-    include: {
-      unit: true,
-      topics: { orderBy: { position: "asc" } },
-      materials: { where: vis, orderBy: { position: "asc" } },
-      practicals: { where: vis, orderBy: { number: "asc" } },
-      alas: { include: { ala: true } },
-      videos: { where: pub },
-      questions: { where: pub, orderBy: { code: "asc" } },
-      quizzes: {
-        where: pub,
-        include: {
-          questions: { orderBy: { position: "asc" } },
-          responses: { where: { studentId: user.id } },
+  const [session, cachedUnits, cachedSessions] = await Promise.all([
+    prisma.session.findUnique({
+      where: { id: params.id },
+      include: {
+        unit: true,
+        topics: { orderBy: { position: "asc" } },
+        materials: { where: vis, orderBy: { position: "asc" } },
+        practicals: { where: vis, orderBy: { number: "asc" } },
+        alas: { include: { ala: true } },
+        videos: { where: pub },
+        questions: { where: pub, orderBy: { code: "asc" } },
+        quizzes: {
+          where: pub,
+          include: {
+            questions: { orderBy: { position: "asc" } },
+            responses: { where: { studentId: user.id } },
+          },
         },
+        micro: true,
       },
-      micro: true,
-    },
-  });
+    }),
+    getCachedUnits(),
+    getCachedSessionsSummary(),
+  ]);
 
   if (!session || !isVisibleToStudent(session.publishState, session.publishAt) || !isVisibleToStudent(session.unit.publishState, session.unit.publishAt)) {
     notFound();
   }
 
-  const [allVisibleSessions, progressList, note, practicalSubs, sessionDoubts, activityLog] = await Promise.all([
-    prisma.session.findMany({ where: { ...vis, unit: vis }, orderBy: { number: "asc" }, select: { id: true, number: true, title: true } }),
+  const visibleUnitIds = new Set(
+    cachedUnits.filter((u) => isVisibleToStudent(u.publishState, u.publishAt)).map((u) => u.id),
+  );
+  const allVisibleSessions = cachedSessions.filter(
+    (s) => visibleUnitIds.has(s.unitId) && isVisibleToStudent(s.publishState, s.publishAt),
+  );
+
+  const [progressList, note, practicalSubs, sessionDoubts, activityLog] = await Promise.all([
     prisma.studentProgress.findMany({ where: { studentId: user.id, sessionId: session.id } }),
     prisma.studentNote.findUnique({ where: { studentId_sessionId: { studentId: user.id, sessionId: session.id } } }),
     prisma.practicalSubmission.findMany({ where: { studentId: user.id, practicalId: { in: session.practicals.map((p) => p.id) } } }),
@@ -54,6 +70,16 @@ export default async function StudentSessionLearningPage({ params }: { params: {
     }),
     prisma.sessionActivityLog.findUnique({
       where: { studentId_sessionId: { studentId: user.id, sessionId: session.id } },
+      select: {
+        id: true,
+        predictedAt: true,
+        submittedAt: true,
+        confidence: true,
+        feedbackRating: true,
+        explanation: true,
+        muddiestPoint: true,
+        facultyRemark: true,
+      },
     }),
   ]);
   const plmPlan = getPlmSession(session.number);

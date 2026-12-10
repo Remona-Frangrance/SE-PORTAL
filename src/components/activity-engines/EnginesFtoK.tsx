@@ -846,13 +846,14 @@ export function RealtimeVoteAuctionPokerEngine({ sessionId, sessionNumber }: { s
   const kind = `ENGINE_K_S${sessionNumber}`;
 
   async function refresh() {
+    if (typeof document !== "undefined" && document.hidden) return;
     const res = await fetch(`/api/activity-board?sessionId=${encodeURIComponent(sessionId)}&kind=${kind}`);
     if (res.ok) setEntries((await res.json()).entries ?? []);
   }
 
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, 4500);
+    const t = setInterval(refresh, 12000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, kind]);

@@ -549,6 +549,7 @@ export function LiveQuizPollLeaderboardEngine({
   const kind = sessionNumber === 45 ? "JEOPARDY_SCORE" : "BUG_FEATURE_POLL";
 
   async function refreshBoard() {
+    if (typeof document !== "undefined" && document.hidden) return;
     const res = await fetch(`/api/activity-board?sessionId=${encodeURIComponent(sessionId)}&kind=${kind}`);
     if (res.ok) {
       const json = await res.json();
@@ -558,7 +559,7 @@ export function LiveQuizPollLeaderboardEngine({
 
   useEffect(() => {
     refreshBoard();
-    const id = setInterval(refreshBoard, 4500);
+    const id = setInterval(refreshBoard, 12000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, kind]);

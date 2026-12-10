@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   BookOpen,
@@ -16,34 +17,100 @@ import { SESSION_ENGINE_REGISTRY } from "@/lib/session-engines-data";
 import { logActivityMistakeAction } from "@/actions/activity-live";
 import { saveActivityEvidence } from "@/actions/student";
 import { ActionForm } from "@/components/action-form";
-import {
-  AnimatedSimulatorEngine,
-  DiagramBuilderEngine,
-  DragDropMatchEngine,
-  LiveQuizPollLeaderboardEngine,
-  PredictCommitRevealEngine,
-} from "./EnginesAtoE";
-import {
-  CalculatorWorksheetEngine,
-  EscapeRoomEngine,
-  PeerReviewGalleryEngine,
-  RealtimeVoteAuctionPokerEngine,
-  ScenarioRoleplayEngine,
-  SpotTheDefectEngine,
-} from "./EnginesFtoK";
-import {
-  CrisisMuseumArena,
-  LegoBrickRaceGameArena,
-  RequirementAuctionGameArena,
-  RuleDetectiveGameArena,
-  SortingHatGameArena,
-} from "./FlagshipStudios";
-import {
-  BrowserBugBountyStudio,
-  SrsRedPenPaperStudio,
-  VsCodeCleanCodeStudio,
-  WorstUiSplitStudio,
-} from "./EditorialAndIdeStudios";
+
+function EngineSkeleton() {
+  return (
+    <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm animate-pulse space-y-4">
+      <div className="h-6 w-56 rounded-lg bg-slate-200" />
+      <div className="h-4 w-80 max-w-full rounded bg-slate-100" />
+      <div className="h-64 rounded-2xl bg-slate-100" />
+    </div>
+  );
+}
+
+const AnimatedSimulatorEngine = dynamic(
+  () => import("./EnginesAtoE").then((m) => m.AnimatedSimulatorEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const DiagramBuilderEngine = dynamic(
+  () => import("./EnginesAtoE").then((m) => m.DiagramBuilderEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const DragDropMatchEngine = dynamic(
+  () => import("./EnginesAtoE").then((m) => m.DragDropMatchEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const LiveQuizPollLeaderboardEngine = dynamic(
+  () => import("./EnginesAtoE").then((m) => m.LiveQuizPollLeaderboardEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const PredictCommitRevealEngine = dynamic(
+  () => import("./EnginesAtoE").then((m) => m.PredictCommitRevealEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+
+const CalculatorWorksheetEngine = dynamic(
+  () => import("./EnginesFtoK").then((m) => m.CalculatorWorksheetEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const EscapeRoomEngine = dynamic(
+  () => import("./EnginesFtoK").then((m) => m.EscapeRoomEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const PeerReviewGalleryEngine = dynamic(
+  () => import("./EnginesFtoK").then((m) => m.PeerReviewGalleryEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const RealtimeVoteAuctionPokerEngine = dynamic(
+  () => import("./EnginesFtoK").then((m) => m.RealtimeVoteAuctionPokerEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const ScenarioRoleplayEngine = dynamic(
+  () => import("./EnginesFtoK").then((m) => m.ScenarioRoleplayEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+const SpotTheDefectEngine = dynamic(
+  () => import("./EnginesFtoK").then((m) => m.SpotTheDefectEngine),
+  { loading: () => <EngineSkeleton /> },
+);
+
+const CrisisMuseumArena = dynamic(
+  () => import("./FlagshipStudios").then((m) => m.CrisisMuseumArena),
+  { loading: () => <EngineSkeleton /> },
+);
+const LegoBrickRaceGameArena = dynamic(
+  () => import("./FlagshipStudios").then((m) => m.LegoBrickRaceGameArena),
+  { loading: () => <EngineSkeleton /> },
+);
+const RequirementAuctionGameArena = dynamic(
+  () => import("./FlagshipStudios").then((m) => m.RequirementAuctionGameArena),
+  { loading: () => <EngineSkeleton /> },
+);
+const RuleDetectiveGameArena = dynamic(
+  () => import("./FlagshipStudios").then((m) => m.RuleDetectiveGameArena),
+  { loading: () => <EngineSkeleton /> },
+);
+const SortingHatGameArena = dynamic(
+  () => import("./FlagshipStudios").then((m) => m.SortingHatGameArena),
+  { loading: () => <EngineSkeleton /> },
+);
+
+const BrowserBugBountyStudio = dynamic(
+  () => import("./EditorialAndIdeStudios").then((m) => m.BrowserBugBountyStudio),
+  { loading: () => <EngineSkeleton /> },
+);
+const SrsRedPenPaperStudio = dynamic(
+  () => import("./EditorialAndIdeStudios").then((m) => m.SrsRedPenPaperStudio),
+  { loading: () => <EngineSkeleton /> },
+);
+const VsCodeCleanCodeStudio = dynamic(
+  () => import("./EditorialAndIdeStudios").then((m) => m.VsCodeCleanCodeStudio),
+  { loading: () => <EngineSkeleton /> },
+);
+const WorstUiSplitStudio = dynamic(
+  () => import("./EditorialAndIdeStudios").then((m) => m.WorstUiSplitStudio),
+  { loading: () => <EngineSkeleton /> },
+);
 
 export interface WorkspaceLogProps {
   id: string;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, Lock, Sparkles } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth";
-import { visibleWhere } from "@/lib/queries";
+import { getCachedSessionsSummary, getCachedUnits, isVisibleToStudent } from "@/lib/queries";
 import { PageTitle, Stat } from "@/components/ui";
 import { PLM_SESSIONS } from "@/lib/plm-activities";
 
@@ -14,19 +14,28 @@ export default async function StudentActivitiesHub({
   searchParams: { unit?: string };
 }) {
   const user = await requirePageRole("STUDENT");
-  const vis = visibleWhere();
   const unitFilter = searchParams.unit ? Number(searchParams.unit) : null;
 
-  const [sessions, logs] = await Promise.all([
-    prisma.session.findMany({
-      where: { ...vis, unit: vis },
-      orderBy: { number: "asc" },
-      select: { id: true, number: true, title: true, unit: { select: { number: true, title: true } } },
-    }),
+  const [cachedUnits, cachedSessions, logs] = await Promise.all([
+    getCachedUnits(),
+    getCachedSessionsSummary(),
     prisma.sessionActivityLog.findMany({
       where: { studentId: user.id },
+      select: {
+        sessionId: true,
+        explainedAt: true,
+        submittedAt: true,
+        predictedAt: true,
+      },
     }),
   ]);
+
+  const visibleUnits = new Set(
+    cachedUnits.filter((u) => isVisibleToStudent(u.publishState, u.publishAt)).map((u) => u.id),
+  );
+  const sessions = cachedSessions.filter(
+    (s) => visibleUnits.has(s.unitId) && isVisibleToStudent(s.publishState, s.publishAt),
+  );
 
   const sessionByNum = new Map(sessions.map((s) => [s.number, s]));
   const logBySessionId = new Map(logs.map((l) => [l.sessionId, l]));
@@ -157,8 +166,8 @@ export default async function StudentActivitiesHub({
                     {p.activityName}
                   </h3>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-bold text-indigo-600">
-                  <span>Open Flashcard Lab</span>
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-2.5 text-sm font-bold text-indigo-600">
+                  <span>Open Interactive Activity</span>
                   <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </div>
               </a>
