@@ -30,10 +30,10 @@ export const SOP_PRE_SESSION_ITEMS: SopChecklistItem[] = [
   { id: "pre_t1_2", phase: "T-1 day", text: "Prepare 1-page offline backup handover in case projector / internet slows down." },
   { id: "pre_t1_3", phase: "T-1 day", text: "Pin reminder announcement on SE Portal for any team props or practical prerequisites." },
   { id: "pre_t1_4", phase: "T-1 day", text: "Set phone silent and keep timer ready for timed rotations and POE pauses." },
-  { id: "pre_t15_1", phase: "T-15 min", text: "Arrive early, connect laptop/HDMI, open SE Portal activity workspace & slideshow." },
-  { id: "pre_t15_2", phase: "T-15 min", text: "Write Session Title, CO tag, and 3-column Board Plan on left/centre/right board panels." },
-  { id: "pre_t15_3", phase: "T-15 min", text: "Test audio, projector focus, and seat/team arrangement before students enter." },
-  { id: "pre_t15_4", phase: "T-15 min", text: "Arrange props/posters/kits on front desk ready for Hour 1 and Hour 2 transition." },
+  { id: "pre_t15_1", phase: "T-15 minutes (in the lab)", text: "Arrive early, connect laptop/HDMI, open SE Portal activity workspace & slideshow." },
+  { id: "pre_t15_2", phase: "T-15 minutes (in the lab)", text: "Write Session Title, CO tag, and 3-column Board Plan on left/centre/right board panels." },
+  { id: "pre_t15_3", phase: "T-15 minutes (in the lab)", text: "Test audio, projector focus, and seat/team arrangement before students enter." },
+  { id: "pre_t15_4", phase: "T-15 minutes (in the lab)", text: "Arrange props/posters/kits on front desk ready for Hour 1 and Hour 2 transition." },
 ];
 
 export const SOP_POST_SESSION_ITEMS: SopChecklistItem[] = [
@@ -224,6 +224,7 @@ export interface RichSopData {
   liveReferenceCode: string;
   techniques: Array<{ name: string; time: string; steps: string; mistake: string }>;
   institutionalRows: Array<{ tag: string; meaning: string; delivery: string }>;
+  vivaQuestions: Array<{ question: string; answer: string }>;
 }
 
 export function getRichSopDocumentData(sessionNumber: number): RichSopData {
@@ -296,6 +297,21 @@ export function getRichSopDocumentData(sessionNumber: number): RichSopData {
     delivery: `${plan.activityName} -> ${plan.studentOutput}`,
   }));
 
+  const vivaQuestions = [
+    {
+      question: `What is the core engineering principle behind ${plan.activityName}?`,
+      answer: plan.poe.explainRule,
+    },
+    {
+      question: plan.expectedQuestion.split("?")[0] + "?",
+      answer: plan.poe.explainSummary,
+    },
+    {
+      question: `Why is "${plan.studentOutput}" important before moving to the next phase?`,
+      answer: `It verifies ${plan.learningOutcome} and provides auditable engineering evidence (${plan.coCode}).`,
+    },
+  ];
+
   return {
     template,
     coDescription: CO_DESCRIPTIONS[plan.coCode] ?? CO_DESCRIPTIONS.CO1,
@@ -311,5 +327,6 @@ export function getRichSopDocumentData(sessionNumber: number): RichSopData {
     liveReferenceCode,
     techniques,
     institutionalRows,
+    vivaQuestions,
   };
 }

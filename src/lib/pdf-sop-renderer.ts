@@ -77,7 +77,7 @@ class OfficialSopDoc {
       height: HEADER_H,
       color: NAVY,
     });
-    this.page.drawText("Software Engineering (BET1CE12303) - PLM Course Portal", {
+    this.page.drawText("Software Engineering (BET1CE12303)", {
       x: M,
       y: A4_H - 19,
       size: 10,
@@ -377,11 +377,6 @@ export async function renderOfficialSessionSopPdf(
     { text: tpl.sessionType, bg: GREEN_BG, fg: GREEN_FG },
     { text: tpl.coCode, bg: BLUE_BG, fg: NAVY },
     { text: "120 min (2 x 60)", bg: BLUE_BG, fg: NAVY },
-    {
-      text: `Done: ${doneCount}/${totalCount} | Proofs: ${state.participatedStudents}/${state.totalStudents} (${state.totalPhotos} photos)`,
-      bg: doneCount === totalCount ? GREEN_BG : SHADE,
-      fg: doneCount === totalCount ? GREEN_FG : NAVY,
-    },
   ];
   let px = M;
   for (const p of pills) {
@@ -470,7 +465,7 @@ export async function renderOfficialSessionSopPdf(
     { cells: [{ text: "Method", shaded: true }, { text: rich.specialRunSheet?.method ?? "Interactive POE + Hands-on PLM Lab/Class" }] },
     { cells: [{ text: "Group size / set-up", shaded: true }, { text: rich.specialRunSheet?.groupSetup ?? "Teams of 3-4; projector/board + SE Portal access" }] },
     { cells: [{ text: "Booster of the day", shaded: true }, { text: tpl.booster || "(built into activity)" }] },
-    { cells: [{ text: "Student output (evidence)", shaded: true }, { text: `${tpl.studentOutput} (Live Portal proof: ${state.participatedStudents}/${state.totalStudents} students, ${state.totalPhotos} photos)` }] },
+    { cells: [{ text: "Student output (evidence)", shaded: true }, { text: `${tpl.studentOutput}${state.participatedStudents > 0 || state.totalPhotos > 0 ? ` (Portal: ${state.participatedStudents}/${state.totalStudents} participated, ${state.totalPhotos} photos)` : ""}` }] },
     { cells: [{ text: "Resources required", shaded: true }, { text: rich.specialRunSheet?.facultyPrep ?? "Classroom board, projector, SE Portal, student sheets/PCs" }] },
     { cells: [{ text: "Student prep", shaded: true }, { text: rich.specialRunSheet?.studentPrep ?? "Bring notebook / laptop with SE Portal access" }] },
     { cells: [{ text: "Faculty remark (from SOP)", shaded: true }, { text: state.facultyRemark || rich.ehmDetail?.activity || "Track student participation & photo proofs cleanly." }] },
@@ -498,33 +493,52 @@ export async function renderOfficialSessionSopPdf(
   }
 
   // 6. Step-by-step procedure (120 minutes)
-  sop.ensureSpace(130);
+  sop.ensureSpace(210);
   sop.drawSectionHeader(6, "Step-by-step procedure (120 minutes)");
-  const stepLabels = ["Hook", "Concept demo", "Guided practice", "Task brief", "Hands-on activity", "Show & share", "Exit ticket"];
+  const stepLabels = ["Hook", "Concept demo", "Guided practice", "Task brief and team set-up", "Hands-on activity", "Show and share", "Exit ticket and close"];
   const stepTimes = ["0-10 min", "10-35 min", "35-60 min", "60-70 min", "70-105 min", "105-115 min", "115-120 min"];
-  const checksEvidence = [
-    "At least 4 students predict & respond cleanly",
-    "Pause-point check >= 70% accuracy",
-    "Guided practice output & POE observed",
-    "Every group states deliverable & rules",
-    "Visible team deliverable + portal log/photo",
-    "At least 2 groups present; common errors noted",
-    "Exit tickets & 4-option feedback submitted",
+  const facultyStepText = [
+    `Open with Hook: ${rich.poe.predictQuestion}`,
+    `Teach core concepts cleanly. ${tpl.whatFacultyDoes} Pause for concept checks.`,
+    `Walk through guided demo (${rich.poe.observeTitle}) & clarify misconceptions.`,
+    `Brief activity "${tpl.activityName}". Form groups, assign roles & show rubric.`,
+    `Guide teams (${tpl.booster || "active rotation"}); conduct midpoint check at min 85.`,
+    `Invite 2-3 groups to present; highlight common errors & exam link.`,
+    `Run exit ticket on portal & assign: ${tpl.homePracticeTask}`,
   ];
-  sop.drawTable([56, 74, 154, 130, CW - 414], [
-    { isHeader: true, cells: [{ text: "Time" }, { text: "Step" }, { text: "Faculty does" }, { text: "Students do" }, { text: "Status / Check" }] },
+  const studentStepText = [
+    rich.hour1Parts[0] ?? "Write prediction & compare with a partner (30 sec).",
+    rich.hour1Parts[1] ?? "Note key points, answer pause questions & explain to partner.",
+    rich.hour1Parts[2] ?? tpl.whatStudentsDo,
+    rich.hour2Parts[0] ?? "Form groups, take roles and open starter workspace.",
+    rich.hour2Parts[1] ?? tpl.activityDescription,
+    rich.hour2Parts[2] ?? "Present output & one learning; peers give Glow and Grow.",
+    rich.hour2Parts[3] ?? "Submit exit ticket individually & note homework.",
+  ];
+  const checksEvidence = [
+    "At least 4 students respond cleanly",
+    ">= 70% pause-point check accuracy",
+    "Guided practice output verified",
+    "Each group states deliverable clearly",
+    `Output: ${tpl.studentOutput}`,
+    "At least 2 groups presented",
+    "Exit tickets >= 90% submitted",
+  ];
+  sop.drawTable([54, 72, 162, 134, CW - 422], [
+    { isHeader: true, cells: [{ text: "Time" }, { text: "Step" }, { text: "Faculty does" }, { text: "Students do" }, { text: "Check / evidence" }] },
     ...tpl.procedureItems.map((item, idx) => {
       const done = Boolean(state.procedureChecks[item.id]);
+      const anyChecked = Object.values(state.procedureChecks).some(Boolean);
       return {
         cells: [
           { text: stepTimes[idx] ?? item.phase, bold: true },
           { text: stepLabels[idx] ?? "Activity", bold: true },
-          { text: item.text },
-          { text: idx < 3 ? rich.hour1Parts[idx] ?? tpl.whatStudentsDo : rich.hour2Parts[idx - 3] ?? tpl.whatStudentsDo },
+          { text: facultyStepText[idx] ?? item.text },
+          { text: studentStepText[idx] ?? tpl.whatStudentsDo },
           {
-            text: `${done ? "[DONE]" : "[MISSING]"} ${checksEvidence[idx] ?? ""}`,
-            bold: true,
-            color: done ? GREEN_FG : ROSE_FG,
+            text: anyChecked ? `${done ? "[DONE]" : "[MISSING]"} ${checksEvidence[idx] ?? ""}` : checksEvidence[idx] ?? "",
+            bold: anyChecked,
+            color: anyChecked ? (done ? GREEN_FG : ROSE_FG) : TEXT_DARK,
             shaded: false,
           },
         ],
@@ -554,6 +568,7 @@ export async function renderOfficialSessionSopPdf(
   })));
 
   // 8. Guided-practice reference
+  sop.ensureSpace(140);
   sop.drawSectionHeader(8, "Guided-practice / POE reference");
   sop.drawPara("Walk through this anchor model step by step during the guided-practice block.", 8.2, sop.italic, TEXT_MUTED);
   const codeLines = rich.liveReferenceCode.split("\n").flatMap((ln) => wrapPdfLines(ln || " ", sop.mono, 7.8, CW - 16));
@@ -610,9 +625,16 @@ export async function renderOfficialSessionSopPdf(
   sop.drawTable([135, CW - 135], [
     { cells: [{ text: "Student output", shaded: true }, { text: tpl.studentOutput }] },
     { cells: [{ text: "Rubric", shaded: true }, { text: rich.specialRunSheet?.quickRubric ?? "Concept accuracy (4), Hands-on output (4), Reflection & Portal proof (2)" }] },
-    { cells: [{ text: "Expected exam question", shaded: true }, { text: tpl.expectedQuestion }] },
-    { cells: [{ text: "Open-book question", shaded: true }, { text: rich.openBookQuestion }] },
+    { cells: [{ text: "Expected real-life exam question", shaded: true }, { text: tpl.expectedQuestion }] },
+    { cells: [{ text: "Open-book question (internet allowed)", shaded: true }, { text: rich.openBookQuestion }] },
     { cells: [{ text: "Creative homework", shaded: true }, { text: rich.creativeHomework }] },
+  ]);
+  sop.drawSubHeading("Viva / interview questions");
+  sop.drawTable([26, 230, CW - 256], [
+    { isHeader: true, cells: [{ text: "#" }, { text: "Question" }, { text: "Model answer" }] },
+    ...rich.vivaQuestions.map((vq, idx) => ({
+      cells: [{ text: String(idx + 1), bold: true }, { text: vq.question }, { text: vq.answer }],
+    })),
   ]);
 
   // 14. Post-session procedure (live ticked checkboxes!)
@@ -627,6 +649,7 @@ export async function renderOfficialSessionSopPdf(
   }
 
   // 15. Mapping to institutional targets
+  sop.ensureSpace(95);
   sop.drawSectionHeader(15, "Mapping to institutional targets");
   sop.drawTable([78, 225, CW - 303], [
     { isHeader: true, cells: [{ text: "Tag" }, { text: "What it means" }, { text: "How this session delivers it" }] },
@@ -668,6 +691,7 @@ export async function renderOfficialSessionSopPdf(
     (acc, c) => acc + (typeof state.observationScores[c.id] === "number" ? state.observationScores[c.id] : 0),
     0,
   );
+  const hasAnyObs = Object.values(state.observationScores).some((v) => typeof v === "number");
   sop.drawTable([26, CW - 110, 28, 28, 28], [
     {
       isHeader: true,
@@ -686,16 +710,47 @@ export async function renderOfficialSessionSopPdf(
         ],
       };
     }),
-    {
-      cells: [
-        { text: "", shaded: true },
-        { text: "Total score (out of 20)", bold: true, shaded: true },
-        { text: String(obsTotal), bold: true, shaded: true },
-        { text: "/ 20", bold: true, shaded: true },
-        { text: obsTotal >= 16 ? "Exc" : "", bold: true, shaded: true },
-      ],
-    },
   ]);
+  // Merged footer bar for Total score (out of 20) directly flush under the observation rows
+  sop.y += 8;
+  sop.ensureSpace(24);
+  sop.page.drawRectangle({
+    x: M,
+    y: sop.y - 20,
+    width: CW - 84,
+    height: 20,
+    borderWidth: 0.6,
+    borderColor: BORDER,
+    color: SHADE,
+  });
+  sop.page.drawRectangle({
+    x: M + CW - 84,
+    y: sop.y - 20,
+    width: 84,
+    height: 20,
+    borderWidth: 0.6,
+    borderColor: BORDER,
+    color: SHADE,
+  });
+  sop.page.drawText("Total score (out of 20)", {
+    x: M + 32,
+    y: sop.y - 13,
+    size: 8.5,
+    font: sop.bold,
+    color: NAVY,
+  });
+  if (hasAnyObs) {
+    const scoreTxt = `${obsTotal} / 20`;
+    const sw = sop.bold.widthOfTextAtSize(scoreTxt, 8.8);
+    sop.page.drawText(scoreTxt, {
+      x: M + CW - 84 + (84 - sw) / 2,
+      y: sop.y - 13,
+      size: 8.8,
+      font: sop.bold,
+      color: NAVY,
+    });
+  }
+  sop.y -= 28;
 
   // 19. Sign-off
   sop.drawSectionHeader(19, "Sign-off");
